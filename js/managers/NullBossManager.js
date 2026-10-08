@@ -7,7 +7,7 @@ const DIRECTIONS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,
 export class NullBossManager {
   constructor({root,state,saveManager,onExit}){
     Object.assign(this,{root,state,saveManager,onExit});this.view=new NullBossView(root);this.keys=new Set();this.pointers=new Map();this.phase='CLOSED';this.narrativePaused=false;this.collapseReady=false;
-    this.view.action.addEventListener('click',()=>{if(this.narrativePaused)return this.resumeNarrative();if(this.phase==='COMPLETE')return this.exit();this.startDodge();});
+    this.view.action.addEventListener('click',()=>{if(this.narrativePaused){if(this.view.advanceNarrative?.()){this.flow.narrative.pending.page=this.view.narrativeIndex;this.persistBoundary();return;}return this.resumeNarrative();}if(this.phase==='COMPLETE')return this.exit();this.startDodge();});
     this.view.interact.addEventListener('click',()=>this.interactNode());
     this.keydown=e=>{if(e.code==='KeyE'&&this.phase==='DODGE'&&!this.narrativePaused){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.interactNode();return;}if(this.phase==='CLOSED'||this.narrativePaused)return;if(DIRECTIONS[e.code]){e.preventDefault();e.stopImmediatePropagation();if(this.phase==='DODGE'){this.keys.add(e.code);if(!e.repeat){let x=0,y=0;for(const key of this.keys){x+=DIRECTIONS[key][0];y+=DIRECTIONS[key][1];}this.field.move(Math.sign(x),Math.sign(y),.025);this.view.render(this.field);}}}};
     this.keyup=e=>this.keys.delete(e.code);document.addEventListener('keydown',this.keydown,true);document.addEventListener('keyup',this.keyup,true);
@@ -31,7 +31,7 @@ export class NullBossManager {
     this.stop();this.flow={...flow,narrative:createNullBossNarrativeState(flow.narrative)};this.phase=flow.phase==='COMPLETE'?'COMPLETE':'PLAYER';this.narrativePaused=false;this.collapseReady=this.phase==='COMPLETE'&&Boolean(this.state.get('flags.ch2NullProfileCollapsed'));
     this.state.set('mode','NULL_BOSS');this.state.set('playerMovementLocked',true);this.root.dataset.gameMode='null-boss';
     this.root.querySelector('#map-screen').hidden=true;this.root.querySelector('#title-screen').hidden=true;
-    this.view.open(background);this.setPhase(this.phase);this.trace('ENTER');
+    this.view.open(background);this.view.playerStatus?.(this.state.get('emotion'));this.setPhase(this.phase);this.trace('ENTER');
     if(this.phase==='COMPLETE'){
       // Older/interrupted saves could contain a completed flow without the later
       // collapse flag. Normalize that factual boundary instead of exposing a
@@ -57,7 +57,7 @@ export class NullBossManager {
     if(!this.flow?.plan||hasNarrativeFired(this.flow.narrative,event))return false;const lines=narrativeEventLines(event,this.flow.plan);if(!lines.length)return false;
     this.flow.narrative.fired.push(event);this.flow.narrative.pending={event,next};this.narrativePaused=true;this.release();this.view.showNarrative?.(lines,event);this.persistBoundary();return true;
   }
-  restorePendingNarrative(){const pending=this.flow.narrative.pending;if(!pending)return false;const lines=narrativeEventLines(pending.event,this.flow.plan);if(!lines.length){this.flow.narrative.pending=null;this.narrativePaused=false;this.persistBoundary();if(this.phase==='PLAYER')this.startDodge();return false;}this.narrativePaused=true;this.release();this.view.showNarrative?.(lines,pending.event);this.trace('NARRATIVE_RESTORED',{event:pending.event});return true;}
+  restorePendingNarrative(){const pending=this.flow.narrative.pending;if(!pending)return false;const lines=narrativeEventLines(pending.event,this.flow.plan);if(!lines.length){this.flow.narrative.pending=null;this.narrativePaused=false;this.persistBoundary();if(this.phase==='PLAYER')this.startDodge();return false;}this.narrativePaused=true;this.release();this.view.showNarrative?.(lines,pending.event,pending.page);this.trace('NARRATIVE_RESTORED',{event:pending.event});return true;}
   resumeNarrative(){if(!this.narrativePaused)return;const next=this.flow.narrative.pending?.next;this.flow.narrative.pending=null;this.narrativePaused=false;this.persistBoundary();this.trace('NARRATIVE_RESUME',{next});if(next==='startDodge'||this.phase==='PLAYER')this.startDodge();this.assertInteractiveState('resumeNarrative');}
   interactNode(){if(this.phase!=='DODGE'||this.narrativePaused||!this.field.interact())return false;this.flow.profileStability=this.field.profileStability;this.view.showReaction?.(['連結鬆開了。資訊仍然存在。'],'node_break');this.persistBoundary();this.view.render(this.field);this.trace('NODE_BROKEN',{node:this.field.resolvedNodes.length});return true;}
   persistBoundary(){if(this.phase==='DODGE'&&this.field)this.flow.progress=this.field.checkpoint();this.state.set('activeFlow.nullBoss',{...this.flow,phase:'PLAYER'});this.saveManager.save();}

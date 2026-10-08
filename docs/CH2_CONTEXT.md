@@ -11,7 +11,10 @@ Read for CH2 work only; CH1 UI tasks should not inspect these sources without a 
 - DATA PROFILE / Boss: `js/managers/NullBossManager.js`, `js/views/NullBossView.js`, `js/final/NullBossField.js`, `js/final/NullBossSemantics.js`, `js/final/NullBossNarrative.js`, `css/null-boss.css`. Separate from CH1 BattleManager; preserve legacy internal NULL IDs.
 
 ## Boss Phase Runtime
+- Boss UI: fixed FRAGMENT / CONNECTION / PROFILE track, persistent PLAYER/emotion display, semantic network around the original portrait, and short paged narrative in `NullBossView`. The CH2 actions remain Continue and Phase 3 disruption; it does not introduce CH1 action rules.
+- Opening dialogue pagination uses optional `activeFlow.nullBoss.narrative.pending.page`; legacy saves without it start at page 0. Each Continue persists the current page without replaying the narrative event.
 - NullBossField: 35s fragments → 45s fragments + canonical connections → 60s profile formation with 3 deliberate proximity/E interactions → 15s Data Storm → existing collapse. Phase 3 requires all nodes; time alone cannot complete it.
+- Phase 1 shows at most four simultaneous fragments, rotating the dominant canonical information type every seven seconds. Phase 2/3 hazard rules and phase durations remain unchanged.
 - Connections use a 1s preview and 2.5s active period; concurrency grows 1 → 2 → 3 (including previews). Empty disclosure retains an UNRESOLVED PHOTO placeholder, not a personal fact.
 
 ## Save / Reload Boundaries
@@ -27,6 +30,7 @@ Read for CH2 work only; CH1 UI tasks should not inspect these sources without a 
 Outside explicit scope, preserve ECHO audience/consent, Snapshot inputs, information-fragment semantics, semantic plan, profileStability, dodge duration/field time, narrative Continue behavior, reflection/ending content, completion and save/reload routing. CH1 layout work must not touch CH2 Boss CSS or InputManager broadly.
 
 ## Tests (Select by Task)
+- Boss presentation: `work/test_ch2_boss_phase_presentation.mjs`, `work/test_ch2_boss_view_contract.mjs`; real-browser harness `work/ch2-phase-browser.html` exercises normal encounter entry from documented pre-Boss fixtures, actual-time play and fresh-page restore. Keep its tab in the foreground: background RAF throttling changes wall-clock completion time. Native touch requires separate device verification.
 - ECHO: `work/test_ch2_batch2_echo.mjs`, `work/test_ch2_batch3c_audience_consent.mjs`.
 - Photos/consent: `work/test_ch2_task07_group_photo_consent.mjs`.
 - Final world: `work/test_ch2_task10b_data_world.mjs`, `work/test_ch2_task10c_final_snapshot.mjs`, `work/test_ch2_task10c1_information_fragments.mjs`, `work/test_ch2_fragment_interaction_ux.mjs`.
