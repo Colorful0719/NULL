@@ -6,7 +6,7 @@ export class EchoView {
   open(session,handlers){
     if(this.sessionId!==session.id){this.sessionId=session.id;this.stage='preview';this.openSetting=null;}
     this.root.querySelectorAll('#title-screen,#dialogue-scene,#battle-screen,#puzzle-screen,#memory-investigation-screen,#reflection-screen,#chapter-summary-screen').forEach((node)=>node.hidden=true);
-    this.screen.hidden=false;this.mode.textContent=`${LABELS[session.mode]} · ECHO`;if(document.activeElement!==this.caption)this.caption.value=session.caption;this.caption.oninput=()=>handlers.onCaption(this.caption.value);this.#photo(session.photo);this.#renderStage(session,handlers);
+    this.screen.hidden=false;this.mode.textContent=`${LABELS[session.mode]} · ECHO`;if(document.activeElement!==this.caption)this.caption.value=session.caption;this.caption.readOnly=Boolean(session.editPostId);this.screen.querySelector('[data-echo-action="post"]').textContent=session.editPostId?'儲存變更':'分享';this.caption.oninput=()=>handlers.onCaption(this.caption.value);this.#photo(session.photo);this.#renderStage(session,handlers);
     this.screen.querySelectorAll('[data-echo-action="close"]').forEach((button)=>button.onclick=handlers.onClose);
     this.screen.querySelector('[data-echo-action="next"]').onclick=()=>{this.stage='compose';this.#renderStage(session,handlers);};
     this.screen.querySelector('[data-echo-action="post"]').onclick=handlers.onPost;
@@ -16,7 +16,7 @@ export class EchoView {
   notify(message){this.notice.textContent=message;this.notice.hidden=!message;}
   #photo(photo){this.photo.hidden=!photo?.src;this.photoFallback.hidden=Boolean(photo?.src);if(photo?.src){this.photo.src=photo.src;this.photo.alt=photo.alt;}else this.photoFallback.textContent=photo?.id?`${photo.id}\n照片素材尚未接入`:'尚未選擇照片';}
   #renderStage(session,handlers){
-    const preview=this.stage==='preview';this.screen.dataset.echoStage=this.stage;this.title.textContent=preview?'照片預覽':'新貼文';
+    const preview=this.stage==='preview';this.screen.dataset.echoStage=this.stage;this.title.textContent=preview?'照片預覽':session.editPostId?'修改分享對象':session.sourceEventId==='ch2_act1_mio_story'?'朋友限定 · 背景也可能透露地點':'新貼文';
     this.screen.querySelector('[data-echo-action="next"]').hidden=!preview;this.screen.querySelector('.echo-compose').hidden=preview;this.screen.querySelector('.echo-actions').hidden=preview;this.screen.querySelector('.echo-bottom-nav').hidden=preview;
     if(preview){this.form.replaceChildren();return;}
     const tagLabel=session.taggedCharacters.length?session.taggedCharacters.map((id)=>session.taggableCharacters.find((item)=>item.id===id)?.label??id).join('、'):'尚未標註';

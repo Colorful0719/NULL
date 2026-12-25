@@ -45,8 +45,12 @@ export class NullBossField {
     this.nextSpawn=this.clock+.8;this.nextConnection=this.clock+1.2;return true;
   }
   spawn(){
-    if(!this.types.length||this.objects.length>=(this.storm?16:6+this.round*2+this.tier*2))return;
-    const i=this.serial++,semantic=this.types[i%this.types.length];
+    const limit=this.round===1?4:this.storm?16:6+this.round*2+this.tier*2;
+    if(!this.types.length||this.objects.length>=limit)return;
+    // Give each information type a readable turn before connections are introduced.
+    // The six-second fragment lifetime allows only a brief overlap between types.
+    const i=this.serial++,typeIndex=this.round===1?Math.floor(this.time/7):i;
+    const semantic=this.types[typeIndex%this.types.length];
     const side=i%4,vertical=side>=2;const x=vertical?100+(i*97)%440:side===0?62:578;
     const y=vertical?(side===2?48:215):65+(i*43)%130;const speed=semantic.type==='PHOTO'?64:78;
     const object={id:i,semantic:semantic.type,state:semantic.state??'UNRESOLVED',sourceId:semantic.id,x,y,

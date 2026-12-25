@@ -20,17 +20,17 @@ export class BattleManager {
   clearBattleCheckpoint(){this.gameState.set('flags.activeBattle',null);}
   updateBossPhase(initial=false){if(!this.battle.isBoss)return;const next=this.battle.enemy.phases.find((phase)=>this.battle.enemy.hp>=phase.minResistance)??this.battle.enemy.phases.at(-1);if(this.battle.bossPhase?.id!==next.id){this.battle.bossPhase=next;Object.assign(this.battle.enemy,{intent:next.intent,actionName:next.actionName,attack:next.attack,inflictedStatus:next.inflictedStatus});if(!initial)this.view.addLog(`ALBUM 進入「${next.displayName}」階段，戰鬥狀態保持不變。`);}}
   transition(phase) { this.battle.phase=phase; this.render(); }
-  render() { const phaseNumber=this.battle.isBoss?this.battle.enemy.phases.findIndex((phase)=>phase.id===this.battle.bossPhase?.id)+1:0;const ordinal={1:'一',2:'二',3:'三'}[phaseNumber]??phaseNumber;const phaseLabel=this.battle.phase==='PHASE_COMPLETE'?`第${ordinal}階段完成`:LABELS[this.battle.phase];this.view.render({...this.battle,phaseLabel,canAct:this.battle.phase===BATTLE_PHASE.PLAYER&&!this.battle.ended}); }
+  render() { const phaseNumber=this.battle.isBoss?this.battle.enemy.phases.findIndex((phase)=>phase.id===this.battle.bossPhase?.id)+1:0;const ordinal={1:'一',2:'二',3:'三'}[phaseNumber]??phaseNumber;const phaseLabel=this.battle.phase==='PHASE_COMPLETE'?`第${ordinal}階段完成`:LABELS[this.battle.phase];this.view.render({...this.battle,hasEvidence:this.battle.isBoss&&this.hasConsentEvidence(),phaseLabel,canAct:this.battle.phase===BATTLE_PHASE.PLAYER&&!this.battle.ended}); }
   act(action) {
     if(this.battle.phase!==BATTLE_PHASE.PLAYER||this.battle.ended)return;
     this.transition(BATTLE_PHASE.PLAYER_RESOLVE);
     if(action==='ATTACK'){ const emotionMultiplier=EmotionSystem.multiplier(this.battle.player.emotion,this.battle.enemy.emotion); const statusMultiplier=StatusSystem.multiplier(this.battle.player.statuses,'outgoingMultiplier'); const modifiers=this.gameState.get('puzzleProgress.photo_check.battleModifiers')??[];const defModifier=modifiers.some((item)=>item.targetId===this.battle.enemy.id&&item.type==='DEF_PERCENT')?1.15:1; const baseDamage=this.battle.isBoss?12:20;const damage=BattleFormula.damage({baseDamage,emotionMultiplier,defenseMultiplier:defModifier,statusMultiplier}); this.battle.enemy.hp=Math.max(0,this.battle.enemy.hp-damage); this.view.addLog(`PLAYER 以「${EmotionSystem.label(this.battle.player.emotion)}」策略行動，情緒倍率 ${emotionMultiplier}、解謎倍率 ${defModifier}，降低 ${damage} 點${this.battle.isBoss?'抗拒度':'生命值'}。`);this.view.feedback?.('player-attack',{enemyId:this.battle.enemy.id,phaseId:this.battle.bossPhase?.id}); }
     else if(action==='OBSERVE'){if(this.battle.isBoss){const clue=this.battle.enemy.clues[Math.min(this.battle.observeCount,this.battle.enemy.clues.length-1)];this.battle.observeCount+=1;this.battle.clue=clue;this.battle.enemy.hp=Math.max(1,this.battle.enemy.hp-8);this.view.addLog(`觀察成功：${clue}。ALBUM 抗拒度降低 8 點。`);}else{this.battle.clue=this.battle.enemy.weakness;this.view.addLog(`觀察成功：發現「${this.battle.clue}」。`);}this.view.feedback?.('observe',{enemyId:this.battle.enemy.id,phaseId:this.battle.bossPhase?.id});}
     else if(action==='EMOTION'){ this.battle.player.sp=Math.max(0,this.battle.player.sp-5); this.battle.player.emotion=EmotionSystem.next(this.battle.player.emotion); StatusSystem.add(this.battle.player.statuses,'PROTECTED'); this.view.addLog(`PLAYER 切換為「${EmotionSystem.label(this.battle.player.emotion)}」，並進入「受保護」狀態。`);this.view.feedback?.('emotion',{enemyId:this.battle.enemy.id}); }
-    else if(action==='COMMUNICATE'&&this.battle.isBoss){this.battle.communicateCount+=1;const puzzleDone=Boolean(this.gameState.get('puzzleProgress.photo_check.completed'));const reduction=puzzleDone?20:8;this.battle.enemy.hp=Math.max(1,this.battle.enemy.hp-reduction);this.view.addLog(puzzleDone?`你說明照片中的人也有決定權，ALBUM 抗拒度降低 ${reduction} 點。`:'缺少照片線索，ALBUM 只稍微動搖。');this.view.feedback?.('communicate',{enemyId:this.battle.enemy.id,phaseId:this.battle.bossPhase?.id});}
+    else if(action==='COMMUNICATE'&&this.battle.isBoss){this.battle.communicateCount+=1;const puzzleDone=this.hasConsentEvidence();const reduction=puzzleDone?20:8;this.battle.enemy.hp=Math.max(1,this.battle.enemy.hp-reduction);this.view.addLog(puzzleDone?`你說明照片中的人也有決定權，ALBUM 抗拒度降低 ${reduction} 點。`:'缺少照片線索，ALBUM 只稍微動搖。');this.view.feedback?.('communicate',{enemyId:this.battle.enemy.id,phaseId:this.battle.bossPhase?.id});}
     else if(action==='ASK_FIRST'&&this.battle.isBoss&&this.battle.askFirstUnlocked){this.specialVictory();return;}
     if(this.battle.isBoss&&this.checkLimitedPhaseEnd())return;
-    if(this.battle.isBoss){this.updateBossPhase();const puzzleDone=Boolean(this.gameState.get('puzzleProgress.photo_check.completed'));this.battle.askFirstUnlocked=puzzleDone&&this.battle.observeCount>=2&&this.battle.communicateCount>=1;}
+    if(this.battle.isBoss){this.updateBossPhase();const puzzleDone=this.hasConsentEvidence();this.battle.askFirstUnlocked=this.battle.bossPhase?.id==='phase_3_profile'&&puzzleDone&&this.battle.observeCount>=2&&this.battle.communicateCount>=1;}
     this.transition(BATTLE_PHASE.CHECK); if(this.checkEnd())return;
     this.transition(BATTLE_PHASE.ENEMY); this.enemyTurn();
   }
@@ -45,7 +45,7 @@ export class BattleManager {
   }
   checkEnd() {
     if(this.battle.enemy.hp<=0){ this.battle.ended=true; this.transition(BATTLE_PHASE.VICTORY); const path=this.battle.isBoss?'defeatedBosses':'defeatedEnemies';this.gameState.update(path,(ids)=>ids.includes(this.battle.enemy.id)?ids:[...ids,this.battle.enemy.id]); this.gameState.set('player.hp',this.battle.player.hp); this.gameState.set('player.sp',this.battle.player.sp); this.gameState.set('emotion',this.battle.player.emotion);this.clearBattleCheckpoint(); this.saveManager.save();this.view.feedback?.(this.battle.isBoss?'album-victory':'victory',{enemyId:this.battle.enemy.id,phaseId:this.battle.bossPhase?.id}); this.view.showResult(this.battle.isBoss?'一般勝利':'戰鬥勝利',`${this.battle.enemy.displayName} 已穩定下來。你可以返回原探索位置。`); return true; }
-    if(this.battle.player.hp<=0){ this.battle.ended=true; this.transition(BATTLE_PHASE.DEFEAT);this.clearBattleCheckpoint();this.gameState.set('player.hp',this.battle.player.maxHp);this.saveManager.save(); this.view.showResult('暫時撤退','你被雜訊淹沒了。返回城鎮後可以重新挑戰。'); return true; }
+    if(this.battle.player.hp<=0){ this.battle.ended=true; this.transition(BATTLE_PHASE.DEFEAT);this.clearBattleCheckpoint();this.gameState.set('player.hp',this.battle.player.maxHp);this.saveManager.save(); this.view.showResult('暫時撤退',this.battle.isBoss?'生命值已恢復。回到相簿房間，從這個階段再挑戰。試著觀察線索，再用溝通降低抗拒度。':'生命值已恢復。回到原來的地圖後可以再次挑戰。'); return true; }
     this.render(); return false;
   }
   checkLimitedPhaseEnd(){
@@ -60,9 +60,12 @@ export class BattleManager {
     this.gameState.set(`flags.${completion.flag}`,true);
     this.gameState.set('player.hp',this.battle.player.hp);this.gameState.set('player.sp',this.battle.player.sp);
     this.clearBattleCheckpoint();this.saveManager.save();
-    this.view.showResult(`${completion.ordinal}階段完成`,`${completion.message}戰鬥停在「${limitedPhase.displayName}」，尚未進入下一階段。`);
+    this.view.showResult(`${completion.ordinal}階段完成`,`${completion.message}戰鬥停在「${limitedPhase.displayName}」，已完成本階段。`);
     return true;
   }
-  specialVictory(){this.battle.ended=true;this.transition('SPECIAL_VICTORY');this.gameState.update('defeatedBosses',(ids)=>ids.includes('album')?ids:[...ids,'album']);this.gameState.set('flags.albumSpecialVictory',true);this.gameState.set('player.hp',this.battle.player.hp);this.gameState.set('player.sp',this.battle.player.sp);this.clearBattleCheckpoint();this.saveManager.save();this.view.feedback?.('album-victory',{enemyId:'album',phaseId:this.battle.bossPhase?.id});this.view.showResult('特殊勝利','你與 ALBUM 約定：保存回憶之前，先詢問照片中的人。抗拒度不必歸零。');}
+  hasConsentEvidence(){
+    return ['sideQuests.rinPhotoInspection.completed','flags.allMemoriesComplete','puzzleProgress.photo_check.completed'].some(path=>this.gameState.get(path));
+  }
+  specialVictory(){this.gameState.set('flags.albumPhase3Complete',true);this.gameState.set('flags.albumAwaitingParent',true);this.gameState.set('flags.albumBattleComplete',true);this.battle.ended=true;this.transition('SPECIAL_VICTORY');this.gameState.update('defeatedBosses',(ids)=>ids.includes('album')?ids:[...ids,'album']);this.gameState.set('flags.albumSpecialVictory',true);this.gameState.set('player.hp',this.battle.player.hp);this.gameState.set('player.sp',this.battle.player.sp);this.clearBattleCheckpoint();this.saveManager.save();this.view.feedback?.('album-victory',{enemyId:'album',phaseId:this.battle.bossPhase?.id});this.view.showResult('特殊勝利','你與 ALBUM 約定：保存回憶之前，先詢問照片中的人。抗拒度不必歸零。');}
   exit(){ if(!this.battle?.ended)return; const battle=this.battle;const context=this.context;this.view.close();this.battle=null;this.context={};this.onExit?.(battle,context); }
 }

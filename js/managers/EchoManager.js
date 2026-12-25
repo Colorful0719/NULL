@@ -19,7 +19,7 @@ export class EchoManager {
       selectedOptions:[...(config.selectedOptions??[])],controls:this.#controls(config.controls),audienceOptions:clone(config.audienceOptions??{}),
       contacts:clone(config.contacts??[]),allowSave:config.allowSave!==false,sourceEventId:config.sourceEventId??null,editPostId:config.editPostId??null
     };
-    this.gameState.set('activeFlow.echo',{id:this.session.id,config:clone(config)});this.onOpen?.(this.session);this.#render();return clone(this.session);
+    this.gameState.set('activeFlow.echo',{id:this.session.id,config:clone(config)});this.saveManager.save();this.onOpen?.(this.session);this.#render();return clone(this.session);
   }
   close(){if(!this.session)return false;this.view.close();this.gameState.set('activeFlow.echo',null);this.session=null;this.saveManager.save();this.onClose?.();return true;}
   select(kind,value){if(!this.session)return false;const allowed=kind==='location'?LOCATION_VALUES:kind==='timing'?TIMING_VALUES:kind==='audience'?AUDIENCE_VALUES:null;if(!allowed?.includes(value))return false;const rule=this.session.controls[kind];if(rule&&!rule.enabled||rule?.locked)return false;this.session[kind]=value;if(kind==='audience'&&value!=='SELECTED')this.session.selectedAudience=[];this.#persistSession();this.#render();return true;}

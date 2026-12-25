@@ -31,7 +31,8 @@ export class BattleView {
     const statuses=StatusSystem.describe(model.player.statuses); this.playerStatuses.textContent=statuses.length?statuses.join('、'):'無';
     this.turn.textContent=String(model.round); this.phase.textContent=model.phaseLabel;
     this.intent.textContent=model.enemy.intent; this.clue.textContent=model.clue || '尚未發現';
-    const tips={sharer:'照片可能被快速複製；觀察能幫你理解它的行動。',tracker:'不同資訊正在被連結；觀察可能揭露新的線索。',album:'每一階段呈現不同的照片問題，留意目前的變化。'};this.tip.textContent=`提示：${tips[model.enemy.id]??'觀察可能揭露新的資訊。'}`;
+    const tips={sharer:'照片可能被快速複製；觀察能幫你理解它的行動。',tracker:'不同資訊正在被連結；觀察可能揭露新的線索。',album:'每一階段呈現不同的照片問題，留意目前的變化。'};if(model.isBoss)tips.album=model.askFirstUnlocked?'現在可以先詢問。':'先詢問還需要：'+[model.bossPhase?.id!=='phase_3_profile'?'第三階段':'',!model.hasEvidence?'完成 RIN 支線或三組回憶':'',model.observeCount<2?'觀察 '+(2-model.observeCount)+' 次':'',!model.communicateCount?'溝通 1 次':''].filter(Boolean).join('、');
+    this.tip.textContent=`提示：${tips[model.enemy.id]??'觀察可能揭露新的資訊。'}`;
     this.commands.querySelectorAll('button').forEach((button)=>{ button.disabled=!model.canAct || button.dataset.locked==='true'; });this.communicate.disabled=!model.canAct||!model.isBoss;this.askFirst.hidden=!model.isBoss;this.askFirst.disabled=!model.canAct||!model.askFirstUnlocked;
     const battleKey=`${model.enemy.id}:${model.phaseLimit??'normal'}`;if(this.lastBattleKey!==battleKey){this.lastBattleKey=battleKey;this.feedback('battle-enter',{enemyId:model.enemy.id,phaseId:model.bossPhase?.id});}
     if(model.isBoss&&this.lastBossPhase&&this.lastBossPhase!==model.bossPhase?.id)this.feedback('phase-transition',{phaseId:model.bossPhase?.id});

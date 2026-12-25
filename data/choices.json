@@ -1,4 +1,5 @@
 {"choices":[
+  {"id":"ch2_consent_reask","label":"道歉並再問一次","resultText":"你先停下來，聽聽大家的想法。"},
   {"id":"rin_photo_inspection_accept","label":"可以啊。","set":{"sideQuests.rinPhotoInspection.accepted":true,"sideQuests.rinPhotoInspection.available":true},"resultText":"RIN 把整理好的照片交給你。","next":{"type":"puzzle","id":"rin_photo_inspection","afterDialogueId":"ch1_rin_photo_check_result"}},
   {"id":"rin_photo_inspection_later","label":"我晚點再來。","set":{"sideQuests.rinPhotoInspection.available":true},"resultText":"RIN 點點頭，把照片先收了起來。"},
   {"id":"photo_choice_ask_first","label":"先問過我，再決定是否分享","effects":{"stats.privacyAwareness":15,"stats.parentTrust":10,"stats.communication":15,"stats.agency":10,"trace.consentAsked":1,"trace.safeChoices":1},"resultText":"你們約定：分享照片前，會先取得照片中每個人的同意。"},

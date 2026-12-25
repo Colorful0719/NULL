@@ -34,6 +34,22 @@ export class SaveManager {
     this.storage = storage;
   }
 
+  timestamp(){
+    try{return JSON.parse(this.storage.getItem(SAVE_KEY))?.savedAt;}catch{return null;}
+  }
+  backup(){
+    const old=this.storage.getItem(SAVE_KEY);
+    if(old)this.storage.setItem(SAVE_KEY+'.backup',old);
+  }
+  hasBackup(){return !!this.storage.getItem(SAVE_KEY+'.backup');}
+  restoreBackup(){
+    const old=this.storage.getItem(SAVE_KEY+'.backup');
+    if(!old)return;
+    migrateGameState(JSON.parse(old).state);
+    const current=this.storage.getItem(SAVE_KEY);
+    this.storage.setItem(SAVE_KEY,old);
+    if(current)this.storage.setItem(SAVE_KEY+'.backup',current);
+  }
   hasSave() { return this.storage.getItem(SAVE_KEY) !== null; }
 
   save() {
@@ -58,6 +74,7 @@ export class SaveManager {
   }
 
   reset() {
+    this.backup();
     this.storage.removeItem(SAVE_KEY);
     this.gameState.replace(initialGameState);
     return this.gameState.get();

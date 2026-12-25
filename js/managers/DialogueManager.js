@@ -9,6 +9,28 @@ export class DialogueManager {
     if (!this.dialogue) throw new Error(`找不到對話：${dialogueId}`);
     const prelude=(this.dialogue.conditionalPreludes??[]).find((item)=>this.choiceManager.gameState.get(`flags.${item.flag}`)===item.equals)?.lines??[];
     this.lines=[...prelude,...this.dialogue.lines];
+    if(dialogueId==='ch2_landmark_public_screen'){
+      const f=this.choiceManager.gameState.get('flags');
+      if(f.ch2GroupPhotoPostCompleted){
+        const text=f.groupPhotoExposed&&!f.postDeleted?'公共螢幕正在播放我們的合照。經過的人都看得到。':f.originalGroupAudience==='PUBLIC'?'合照已經從公共螢幕撤下。先前有人存下來嗎？':'公共螢幕只有活動公告，沒有我們的合照。';
+        this.lines=[{speakerId:'player',expression:'thinking',text}];
+      }
+    }
+    if(dialogueId.startsWith('ch2_act3_')){
+      const flags=this.choiceManager.gameState.get('flags');
+      const names={PUBLIC:'公開',PRIVATE:'僅自己',FRIENDS:'朋友',SELECTED:'指定對象'};
+      const now=names[flags.groupPhotoAudience?.toUpperCase()]??'未指定';
+      const before=names[flags.groupPreviousAudience]??now;
+      const asked=flags.consentAsked||flags.groupAskedAgain;
+      const messages={
+        ch2_act3_no_conflict:'合照只分享給「'+now+'」。活動螢幕沒有這張照片。到資料世界看看，背景還透露了什麼？',
+        ch2_act3_consent_conflict_public:'我在活動螢幕上看見公開的合照了。',
+        ch2_act3_consent_conflict_no_ask:now==='公開'?'活動螢幕上正在播我們的合照！':'就算選「'+now+'」，上傳前也要先問。拍照和上傳是兩件事。',
+        ch2_act3_consent_conflict:before+' → '+now+'。仍待處理。'+(!asked?'還沒問過大家是否同意上傳。':'RIN 不同意公開，請縮小範圍或刪除。'),
+        ch2_act3_repair_changed:before+' → '+now+'。現在的分享範圍符合約定。'
+      };
+      if(messages[dialogueId])this.lines.unshift({speakerId:'player',expression:'thinking',text:messages[dialogueId]});
+    }
     this.lineIndex = -1; this.complete = false;this.context=context;this.selectedChoice=null;
     this.onStart?.(context,this.dialogue);
     this.view.open(sceneName,{overlay:Boolean(context.overlay),label:this.dialogue.label??'事件對話',environment:Boolean(context.environment)});

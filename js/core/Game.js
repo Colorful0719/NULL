@@ -129,7 +129,7 @@ export class Game {
       if(target.interaction?.kind==='ch2_final_fragment'){
         const model=this.ch2FinalFragmentModel??this.prepareCh2FinalInformationWorld();const fragment=model?.fragments.find((item)=>item.id===target.interaction.fragmentId);if(!fragment)return '';
         const viewed=new Set(this.state.get('flags.ch2FinalViewedFragmentIds')??[]),wasReady=Boolean(this.state.get('flags.ch2FinalNorthConvergenceReady'));viewed.add(fragment.id);this.state.set('flags.ch2FinalViewedFragmentIds',[...viewed]);const ready=model.requiredIds.every((id)=>viewed.has(id));this.state.set('flags.ch2FinalNorthConvergenceReady',ready);this.syncCh2FinalGuidance();if(ready&&!wasReady)this.guidanceManager?.queueNotice('前方似乎有什麼變化。');this.saveManager.save();
-        const dialogueId=`ch2_fragment_${fragment.id.replaceAll('.','_')}`;if(!this.data.dialogues.some((item)=>item.id===dialogueId))this.data.dialogues.push({id:dialogueId,label:`資訊碎片 · ${fragment.title}`,participants:[{characterId:'player',position:'right',expression:'neutral'}],lines:[{speakerId:'player',expression:'neutral',text:fragment.text}],endText:'返回資料世界。'});
+        const dialogueId=`ch2_fragment_${fragment.id.replaceAll('.','_')}`;const previous=this.data.dialogues.find(item=>item.id===dialogueId);if(previous)previous.lines[0].text=fragment.text;else this.data.dialogues.push({id:dialogueId,label:`資訊碎片 · ${fragment.title}`,participants:[{characterId:'player',position:'right',expression:'neutral'}],lines:[{speakerId:'player',expression:'neutral',text:fragment.text}],endText:'返回資料世界。'});
         const returnContext={mode:'EXPLORATION',sceneId:this.mapManager.scene.id,position:{...this.mapManager.position},facing:this.state.get('exploration.facing'),sourceId:target.id};this.dialogueManager.start(dialogueId,this.mapManager.scene.displayName,{kind:'ch2_final_fragment',overlay:true,returnContext});return '';
       }
       if(target.interaction?.kind==='ch2_final_convergence'){this.startCh2NullEncounter();return '';}
@@ -438,6 +438,7 @@ export class Game {
       else this.openAct3Echo();
       return;
     }
+    if(dialogue?.id==='ch2_reask_result'){this.state.set('activeFlow.dialogue',null);this.openAct3AudienceRepair();return;}
     if(dialogue?.id==='ch2_act3_consent_preferences'){
       this.state.set('flags.rinSharePreference','not_public');
       this.state.set('flags.mioShareConsent','okay_to_share');
@@ -552,14 +553,19 @@ export class Game {
       this.openAct3Echo();
       return;
     }
-    if(['ch2_act3_consent_conflict_public','ch2_act3_consent_conflict_no_ask'].includes(dialogue?.id)&&choice?.id){
+    if(['ch2_act3_consent_conflict','ch2_act3_consent_conflict_public','ch2_act3_consent_conflict_no_ask'].includes(dialogue?.id)&&choice?.id){
+      if(choice.id==='ch2_consent_reask'){
+        this.state.set('flags.groupAskedAgain',true);
+        this.state.set('flags.rinSharePreference','not_public');
+        this.dialogueManager.start('ch2_reask_result','再確認分享範圍',{kind:'ch2_act3_repair',overlay:true,returnContext});return;
+      }
       this.state.set('flags.ch2ConflictShown',true);
       this.state.set('flags.groupPhotoRepairChoice',choice.id==='ch2_consent_change_audience'?'change_audience':choice.id==='ch2_consent_delete_post'?'delete_post':'keep');
       this.state.set('activeFlow.dialogue',null);
       if(choice.id==='ch2_consent_change_audience'){this.openAct3AudienceRepair();return;}
       if(choice.id==='ch2_consent_delete_post'){
         this.echoManager.deletePost(this.state.get('flags.groupPhotoPostId'));
-        this.state.set('flags.postDeleted',true);
+        this.state.set('flags.postDeleted',true);this.state.set('flags.groupPhotoExposed',false);
         this.state.set('flags.consentConflictUnresolved',false);
         this.dialogueManager.start('ch2_act3_repair_deleted','團體照反應',{kind:'ch2_act3_repair',overlay:true,returnContext});return;
       }
@@ -568,7 +574,7 @@ export class Game {
     }
     if(['ch2_act3_no_conflict','ch2_act3_repair_changed','ch2_act3_repair_deleted','ch2_act3_repair_kept'].includes(dialogue?.id)){
       this.state.set('flags.ch2Act3Complete',true);
-      this.state.set('flags.ch2Act3RepairResolved',true);
+      this.state.set('flags.ch2Act3RepairResolved',!this.state.get('flags.consentConflictUnresolved'));
       this.questManager.advance('ch2_explore_event','prepare_to_leave');
       questMessage=[questMessage,'主線任務已更新：準備離開。'].filter(Boolean).join('\n');
     }
@@ -593,7 +599,7 @@ export class Game {
     if(context.kind==='ch2_final_fragment')this.prepareCh2FinalInformationWorld();
     this.mapManager.enter(sceneId,{position:returnContext?.position??null,direction:returnContext?.facing??null});
     this.state.set('exploration.returnContext',null);this.saveManager.save();
-    if(dialogue?.id==='ch1_album_phase3_complete')this.mapManager.view.showMessage?.('ALBUM 的屏障已平靜。沿原路回家，去找 PARENT 談談照片與分享的約定。');
+    if(dialogue?.id==='ch1_album_phase3_complete')this.mapManager.view.showMessage?.('ALBUM 的屏障已平靜。從相簿房間出口直接回家，找 PARENT 談談照片與分享的約定。');
     else if(noticeDiscovery?.message)this.mapManager.view.showMessage?.(noticeDiscovery.message);
     else if(questMessage)this.mapManager.view.showMessage?.(questMessage);
     if(noticeDiscovery?.isNew){const sideObjective=this.guidanceManager?.noticeBoardSideObjective(sceneId);if(sideObjective)this.guidanceManager?.queueNotice(`支線任務：${sideObjective}`);}
@@ -606,7 +612,7 @@ export class Game {
     return this.state.get('sceneId')==='ch2_community_event'
       && Boolean(this.state.get('flags.ch2Started'))
       && Boolean(this.state.get('flags.ch2Act3Complete'))
-      && Boolean(this.state.get('flags.ch2Act3RepairResolved'))
+      && (this.state.get('flags.ch2Act3RepairResolved')||this.state.get('flags.groupPhotoRepairChoice')==='keep')
       && quest.stageId==='prepare_to_leave';
   }
 
@@ -649,7 +655,15 @@ export class Game {
     this.state.set('activeFlow.finalEntry',{...(this.state.get('activeFlow.finalEntry')??{}),id:'ch2_final_entry',sceneId:'ch2_final_data_world',status:'entered'});
     const screen=this.root.querySelector('#final-entry-screen');if(screen)screen.hidden=true;
       this.prepareCh2FinalInformationWorld();
+      const savedFragment=resume?this.state.get('activeFlow.dialogue'):null;
       this.mapManager.enter('ch2_final_data_world',{resetToSpawn:!(resume||alreadyEntered)});
+      if(savedFragment?.context?.kind==='ch2_final_fragment'){
+        const fragment=this.ch2FinalFragmentModel?.fragments.find(f=>'ch2_fragment_'+f.id.replaceAll('.','_')===savedFragment.id);
+        if(fragment){
+          this.handleMapInteraction({id:savedFragment.id,interaction:{kind:'ch2_final_fragment',fragmentId:fragment.id}});
+          return true;
+        }
+      }
     if(resume&&this.state.get('flags.ch2FinalNorthConvergenceReady')&&this.ch2FinalFragmentModel?.requiredIds.length&&this.state.get('flags.ch2NullEncounterStarted')&&!this.state.get('flags.ch2NullDialogueComplete')){
       // Resume only at a stable, single-NULL reveal boundary; never replay a completed encounter.
       this.revealCh2Null();
@@ -786,6 +800,7 @@ export class Game {
       const published=record.status==='POSTED'&&!record.deleted;
       const conflictType=evaluateGroupPhotoConflict(record,asked);
       const conflict=Boolean(conflictType);
+      this.state.set('flags.originalGroupAudience',record.audience);
       this.state.set('flags.groupPhotoAudience',groupAudience);
       this.state.set('flags.groupPhotoSelectedAudience',selected);
       this.state.set('flags.groupPhotoPostId',record.id);
@@ -805,9 +820,10 @@ export class Game {
       this.state.set('flags.groupPhotoAudience',audience[record.audience]??'private');
       this.state.set('flags.groupPhotoSelectedAudience',selected);
       this.state.set('flags.groupPhotoExposed',record.audience==='PUBLIC');
-      this.state.set('flags.consentConflictUnresolved',false);
+      const pending=Boolean(evaluateGroupPhotoConflict(record,this.state.get('flags.consentAsked')||this.state.get('flags.groupAskedAgain')));
+      this.state.set('flags.consentConflictUnresolved',pending);
       this.state.set('flags.ch2GroupPhotoRepairResultPending',true);
-      this.state.set('flags.ch2Act3RepairResolved',true);
+      this.state.set('flags.ch2Act3RepairResolved',!pending);
     }
   }
 
@@ -842,7 +858,7 @@ export class Game {
     const scene=this.data.scenes.find((item)=>item.id==='ch2_community_event');
     const mio=scene?.entities?.find((item)=>item.id==='ch2_mio');
     if(!mio)return;
-    this.placeFixedStoryNpc(mio,{x:18,y:9},'left');
+    this.placeFixedStoryNpc(mio,{x:19,y:10},'down');
   }
 
   openAct3Echo(){
@@ -864,6 +880,7 @@ export class Game {
 
   openAct3AudienceRepair(){
     const post=this.groupPhotoPost();if(!post)return;
+    this.state.set('flags.groupPreviousAudience',post.audience);
     this.echoManager.open({id:'ch2-act3-audience-repair',editPostId:post.id,mode:'POST',photo:'CH2-GROUP-PHOTO-01',caption:post.caption,taggedCharacters:[...(post.taggedCharacters??[])],taggableCharacters:this.photo01TaggableCharacters(),location:{value:post.location},timing:{value:post.timing},audience:{value:post.audience},selectedAudience:[...(post.selectedAudience??[])],allowSave:false,controls:{tag:{visible:false,enabled:false,locked:true},location:{visible:false,enabled:false,locked:true},timing:{visible:false,enabled:false,locked:true},audience:{visible:true,enabled:true}},contacts:[{id:'player',label:'PLAYER · Close Friend'},{id:'mio',label:'MIO · Close Friend'},{id:'kai',label:'KAI · Classmate'},{id:'rin',label:'RIN · Club Member'}],sourceEventId:'ch2_act3_repair_audience'});
   }
 
@@ -872,7 +889,8 @@ export class Game {
     const sceneId='ch2_community_event';const position=this.state.get(`exploration.mapPositions.${sceneId}`)??{x:4,y:4};
     const returnContext={mode:'EXPLORATION',sceneId,position:{...position},facing:this.state.get('exploration.facing')??'up',sourceId:'ch2_group_photo_repair'};
     this.mapManager.enter(sceneId,{position:returnContext.position,direction:returnContext.facing});
-    this.dialogueManager.start('ch2_act3_repair_changed','團體照反應',{kind:'ch2_act3_repair',overlay:true,returnContext});
+    const pending=this.state.get('flags.consentConflictUnresolved');
+    this.dialogueManager.start(pending?'ch2_act3_consent_conflict':'ch2_act3_repair_changed','團體照反應',{kind:'ch2_act3_repair',overlay:true,returnContext});
   }
 
   startPuzzleFromMap(id){
@@ -959,7 +977,7 @@ export class Game {
     const returnContext=context.returnContext??this.state.get('exploration.returnContext');
     if(returnContext?.roamingEnemyId&&battle?.phase==='VICTORY')this.mapManager.roamingEnemies.markDefeated(returnContext.roamingEnemyId);
     if(returnContext?.roamingEnemyId)this.state.set('flags.encounterImmunityUntil',Date.now()+1200);
-    if(battle?.phase==='PHASE_COMPLETE'){
+    if(battle?.phase==='PHASE_COMPLETE'||battle?.phase==='SPECIAL_VICTORY'){
       const stageId=battle.phaseLimit==='phase_3_profile'?'complete_album_profile_phase':battle.phaseLimit==='phase_2_exposure'?'complete_album_exposure_phase':'complete_album_memory_phase';
       this.questManager.advance('ch1_album_path',stageId);
       if(battle.phaseLimit==='phase_3_profile')this.state.set('flags.albumAwaitingParent',true);
@@ -1069,7 +1087,22 @@ export class Game {
   returnToMainMenu(){this.phoneManager?.hide();['#dialogue-scene','#map-screen','#battle-screen','#puzzle-screen','#memory-investigation-screen','#reflection-screen','#chapter-summary-screen','#echo-screen','#survey-screen','#environment-closeup-screen','#phone-screen','#final-entry-screen','#ch2-complete-screen'].forEach((selector)=>{const node=this.root.querySelector(selector);if(node)node.hidden=true;});this.root.querySelector('#title-screen').hidden=false;this.audioManager.stopBGM({fade:500});this.state.set('mode',GAME_MODE.MENU);if(this.root?.dataset)this.root.dataset.gameMode='menu';this.state.set('playerMovementLocked',true);this.saveManager.save();this.syncSaveUi();}
 
   handleAction(action) {
-    if (action === 'start') {
+    if(action==='restore'){
+      if(!window.confirm('還原上次備份？現有進度會換到備份位置。'))return;
+      this.saveManager.restoreBackup();this.syncSaveUi();return;
+    }
+    if(action==='start'&&this.saveManager.hasSave()){
+      const box=document.querySelector('#save-choice');
+      box.returnValue='cancel';
+      box.onclose=()=>{
+        try{
+          if(box.returnValue==='continue')this.handleAction('continue');
+          if(box.returnValue==='new'){this.saveManager.backup();this.handleAction('fresh');}
+        }catch(error){this.root.querySelector('#save-status').textContent=error.message;}
+      };
+      box.showModal();return;
+    }
+    if (action === 'start'||action==='fresh') {
       this.state.reset();
       this.guidanceManager.startIntro();
       return '故事介紹已開始。';
@@ -1081,15 +1114,20 @@ export class Game {
     }
     if (action === 'settings') {
       this.root.querySelector('#save-tools')?.toggleAttribute('hidden');
-      return '存檔工具已開啟。';
+      this.syncSaveUi();return;
     }
     if (action === 'save') {
+      if(this.saveManager.hasSave()){
+        if(!window.confirm('以目前狀態取代存檔？舊進度將移到備份。'))return;
+        this.saveManager.backup();
+      }
       this.saveManager.save(); this.syncSaveUi(); return '進度已儲存。';
     }
     if (action === 'load') {
       const payload=this.saveManager.load();if(payload)this.resumeFromState();return payload?'進度已讀取。':'找不到存檔。';
     }
     if (action === 'reset') {
+      if(!window.confirm('確定重設目前進度？目前存檔將取代上次本機備份。'))return;
       this.saveManager.reset(); this.syncSaveUi(); return '存檔已重設。';
     }
     return '';
@@ -1386,6 +1424,10 @@ export class Game {
 
   syncSaveUi() {
     const hasSave = this.saveManager.hasSave();
+    const restore=this.root.querySelector('[data-action="restore"]');
+    if(restore)restore.hidden=!this.saveManager.hasBackup();
+    const status=this.root.querySelector('#save-status'),stamp=this.saveManager.timestamp();
+    if(status)status.textContent=stamp?'最近存檔 '+new Date(stamp).toLocaleString('zh-TW'):hasSave?'已有本機存檔':'尚未建立存檔';
     const continueButton = this.root.querySelector('[data-action="continue"]');
     if (continueButton) continueButton.disabled = !hasSave;
     const tools = this.root.querySelectorAll('[data-requires-save]');

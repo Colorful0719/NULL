@@ -11,7 +11,7 @@ const STATIC_SLIDES=Object.freeze([
   {id:'kai_callback',eyebrow:'KAI',title:'「我只是發了一張照片。」',lines:['PLAYER：「……一張照片。」','真的只有一張照片嗎？'],tone:'quiet'},
   {id:'teaser',eyebrow:'下一章',title:'如果不是照片呢？',lines:['照片的問題，暫時告一段落。','但是——','我們每天留下的資訊，真的只有照片嗎？'],effect:'teaser'},
   {id:'teaser_questions',eyebrow:'新的資料訊號',title:'除了照片之外——',keywords:['文字呢？','搜尋呢？','位置呢？'],lines:['我們每天留下的那些痕跡呢？'],effect:'teaser'},
-  {id:'final',eyebrow:'《NULL》',title:'第一章完成',lines:['下一章　敬請期待'],final:true,tone:'clean'}
+  {id:'final',eyebrow:'《NULL》',title:'第一章完成',lines:['第二章已開放，繼續前往活動會場。'],final:true,tone:'clean'}
 ]);
 
 export class ChapterSummaryManager{

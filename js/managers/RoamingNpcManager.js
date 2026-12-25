@@ -93,7 +93,14 @@ export class RoamingNpcManager {
     }
     if(now<npc.nextStepAt)return true;
     const route=this.routeToConversation(npc.entity,player,recognition.conversationDistance??1);
-    if(!route.length){npc.state='IDLE';npc.frame=1;npc.nextStepAt=now+300;return true;}
+    if(!route.length){
+      npc.state='IDLE';npc.frame=1;npc.path=[];npc.nextStepAt=now+300;
+      if((npc.failedApproaches=(npc.failedApproaches??0)+1)<4)return true;
+      this.view.showMessage?.('訪客隔著人群向你喊話。');
+      this.gameState.set(`flags.${recognition.dialogueStartedFlag}`,true);
+      this.persist(npc);this.onApproach?.(npc.entity,recognition);return true;
+    }
+    npc.failedApproaches=0;
     npc.path=route;npc.state='FOLLOW';this.stepTowardTarget(npc,now,recognition.stepMs??420);return true;
   }
 
@@ -101,7 +108,7 @@ export class RoamingNpcManager {
     const candidates=[];
     for(let y=player.y-conversationDistance;y<=player.y+conversationDistance;y++)for(let x=player.x-conversationDistance;x<=player.x+conversationDistance;x++){
       const point={x,y};if(distance(point,player)!==conversationDistance||this.isBlocked(entity,point))continue;
-      const route=this.findRoute(entity,point);if(route.length)candidates.push(route);
+      const route=this.findRoute(entity,point);if(route?.length)candidates.push(route);
     }
     return candidates.sort((a,b)=>a.length-b.length)[0]??[];
   }

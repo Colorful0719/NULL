@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="./css/survey.css?v=ch2closeup1">
   <link rel="stylesheet" href="./css/phone.css?v=ch2phone1">
   <link rel="stylesheet" href="./css/null-boss.css?v=task10master">
-</head>
+<link rel="stylesheet" href="./css/classroom.css"></head>
 <body>
   <main id="app" class="app-shell" data-game-mode="menu" aria-live="polite">
     <section id="story-intro" class="story-intro" aria-label="故事介紹" hidden>
@@ -52,12 +52,12 @@
         <div>
           <button type="button" data-action="save">儲存進度</button>
           <button type="button" data-action="load" data-requires-save>讀取進度</button>
-          <button type="button" data-action="reset" data-requires-save>重設存檔</button>
+          <button type="button" data-action="reset" data-requires-save>重設存檔</button><button type="button" data-action="restore" hidden>還原上次備份</button>
         </div>
         <p>沿著照片留下的線索，找回被忽略的界線。</p>
         <fieldset class="feedback-settings"><legend>音訊與戰鬥回饋</legend><label><input id="audio-mute" type="checkbox"> 全部靜音</label><label><input id="bgm-mute" type="checkbox"> 背景音樂靜音</label><label><input id="sfx-mute" type="checkbox"> 音效靜音</label><label>背景音樂 <input id="bgm-volume" type="range" min="0" max="100" value="38"></label><label>音效 <input id="sfx-volume" type="range" min="0" max="100" value="18"></label><label><input id="reduced-effects" type="checkbox"> 降低特效</label></fieldset>
       </section>
-      <p class="step-label">v2.4 · 第一章探索版</p>
+      <p class="step-label">v2.5.1 · 第一、二章皆可遊玩</p>
     </section>
     <section id="dialogue-scene" class="dialogue-scene" aria-label="事件對話場景" hidden>
       <header class="scene-header"><span data-dialogue-label>事件對話</span><strong data-scene-name></strong></header>
@@ -177,16 +177,16 @@
       </article>
     </section>
     <section id="survey-screen" class="survey-screen" role="dialog" aria-modal="true" aria-labelledby="survey-title" hidden>
-      <article class="survey-panel"><header><p>活動攤位 · 限定遊戲獎勵</p><h1 id="survey-title">遊戲體驗問卷</h1><p>完成活動問卷，即可選擇限定遊戲獎勵。</p></header>
+      <article class="survey-panel"><header><p>活動攤位 · 限定遊戲獎勵</p><h1 id="survey-title">虛構活動 · 遊戲體驗問卷</h1><p>請替虛構角色選擇要分享的資料。可全部略過，仍可領獎。只記錄選了哪些欄位，不傳送資料。</p></header>
         <figure class="survey-reward-showcase">
           <img src="assets/images/ch2/reward_booth/reward_showcase.png" alt="三張遊戲獎勵卡：大量遊戲點數、稀有幻想裝備與限定角色造型；下方以抽象分享符號暗示額外獎勵欄位。">
           <figcaption><span>遊戲點數</span><span>稀有裝備</span><span class="survey-reward-featured">限定造型</span></figcaption>
         </figure>
         <form id="survey-form" novalidate autocomplete="off">
           <label>想領取的獎勵<select name="reward"><option value="coins">遊戲點數</option><option value="equipment">稀有裝備</option><option value="skin">限定造型</option></select></label>
-          <label>遊戲暱稱<input name="nickname" type="text"></label><label>年齡區間<select name="ageRange"><option value="">留白</option><option>未滿 13 歲</option><option>13～15 歲</option><option>16～18 歲</option><option>19 歲以上</option></select></label>
-          <label>常用遊戲平台<select name="platform"><option value="">留白</option><option>手機</option><option>平板</option><option>電腦</option><option>遊戲主機</option></select></label><label>Email<input name="email" type="text" inputmode="email"></label>
-          <label>手機號碼<input name="phone" type="text" inputmode="tel"></label><label>就讀學校<input name="school" type="text"></label><label>生日<input name="birthday" type="text" inputmode="numeric" placeholder="可留白"></label><label>遊戲帳號 ID<input name="gameId" type="text"></label>
+          <label>遊戲暱稱<select name="nickname"><option value="">不提供</option><option value="demo">星球旅人</option></select></label><label>年齡區間<select name="ageRange"><option value="">留白</option><option>未滿 13 歲</option><option>13～15 歲</option><option>16～18 歲</option><option>19 歲以上</option></select></label>
+          <label>常用遊戲平台<select name="platform"><option value="">留白</option><option>手機</option><option>平板</option><option>電腦</option><option>遊戲主機</option></select></label><label>Email<select name="email"><option value="">不提供</option><option value="demo">hero@example.invalid</option></select></label>
+          <label>手機號碼<select name="phone"><option value="">不提供</option><option value="demo">09XX-XXX-XXX</option></select></label><label>就讀學校<select name="school"><option value="">不提供</option><option value="demo">星雲國小</option></select></label><label>生日<select name="birthday"><option value="">不提供</option><option value="demo">02 月 18 日</option></select></label><label>遊戲帳號 ID<select name="gameId"><option value="">不提供</option><option value="demo">ECHO-DEMO</option></select></label>
           <footer><button type="submit">完成並領取</button><button id="survey-skip" type="button">全部略過</button><button id="survey-cancel" type="button">取消</button></footer>
         </form>
       </article>
@@ -214,5 +214,8 @@
   </main>
   <noscript>此遊戲需要啟用 JavaScript。</noscript>
   <script type="module" src="./js/main.js?v=task10master"></script>
-</body>
+<dialog id="save-choice" aria-labelledby="save-question"><form method="dialog">
+<h2 id="save-question">已有遊戲進度</h2><p>另開新檔會將目前進度備份到本機，取代上次備份。</p>
+<button value="continue" autofocus>繼續遊戲</button> <button value="new">另開新檔</button> <button value="cancel">取消</button>
+</form></dialog></body>
 </html>

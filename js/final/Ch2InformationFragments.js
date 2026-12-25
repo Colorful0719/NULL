@@ -3,10 +3,16 @@ const SOURCE_LABEL={photo01:'第一張照片',photo02:'活動貼文',groupPhoto:
 const AUDIENCE={PUBLIC:'公開',FRIENDS:'朋友',SELECTED:'指定對象',PRIVATE:'只有自己'};
 const LOCATION={CURRENT_LOCATION:'當時所在的位置',GENERAL_AREA:'活動會場的大致區域'};
 const TIMING={SHARE_NOW:'拍下後不久',SHARE_LATER:'稍後'};
-const REPAIR={CHANGE_AUDIENCE:'改變分享對象',DELETE_POST:'刪除貼文',KEEP_POST:'保留貼文',change_audience:'改變分享對象',delete:'刪除貼文',keep:'保留貼文'};
+const REPAIR={CHANGE_AUDIENCE:'改變分享對象',DELETE_POST:'刪除貼文',KEEP_POST:'保留貼文',change_audience:'改變分享對象',delete_post:'刪除貼文',delete:'刪除貼文',keep:'保留貼文'};
 const disclosure={nickname:'暱稱',ageRange:'年齡範圍',platform:'使用平台',email:'電子郵件',phone:'電話',school:'學校',birthday:'生日',gameId:'遊戲帳號'};
 
-function textFor(fragment){
+function textFor(fragment,group){
+  if(group&&fragment.type==='CONSENT'){
+    const who=group.post.deleted?'已刪除':AUDIENCE[group.post.audience]??'未指定';
+    const then=AUDIENCE[group.originalAudience]??'未知';
+    const status=group.conflict.unresolved?'同意問題仍待處理。':group.askedAgain?'事後重新詢問過。':group.consentAsked?'上傳前已詢問。':'上傳前沒有詢問。';
+    return '團體照原本：'+then+'，目前：'+who+'。'+status+(then==='公開'||group.post.deleted?'看過的人可能留有副本。':'不打卡也可能從背景認出地點。');
+  }
   const label=SOURCE_LABEL[fragment.source]??'這段資訊';
   if(fragment.type==='PHOTO')return `${label}留在了 ECHO 裡。`;
   if(fragment.type==='LOCATION')return `${label}附上了${LOCATION[fragment.value]??'位置資訊'}。`;
@@ -35,7 +41,7 @@ function select(snapshot){
 
 export function resolveCh2InformationFragments(snapshot){
   const selected=select(snapshot);
-  const fragments=selected.map((fragment,index)=>({...fragment,position:POSITIONS[index],title:SOURCE_LABEL[fragment.source]??'資訊碎片',text:textFor(fragment)}));
+  const fragments=selected.map((fragment,index)=>({...fragment,position:POSITIONS[index],title:SOURCE_LABEL[fragment.source]??'資訊碎片',text:textFor(fragment,snapshot.groupPhoto)}));
   const ids=new Set(fragments.map((item)=>item.id));
   const connections=(snapshot.connections??[]).filter((item)=>ids.has(item.from)&&ids.has(item.to));
   const optionalIds=fragments.filter((item)=>item.optional).map((item)=>item.id);
