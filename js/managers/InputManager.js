@@ -52,7 +52,7 @@ export class InputManager {
   onTouchMoveClick(event){const button=event.target.closest?.('[data-move]');if(!button||performance.now()-this.lastPointerMove<500)return;this.moveFromButton(button,'click');}
   onKeyDown(event) {
     if(this.isModalOpen?.())return;
-    if (!this.root.querySelector('#map-screen')?.hidden) {
+    if (this.root.querySelector('#dialogue-scene')?.hidden && !this.root.querySelector('#map-screen')?.hidden) {
       const key=String(event.key??'').toLowerCase();
       if(key==='m'){event.preventDefault();this.onControls?.();return;}
       if(key==='j'){event.preventDefault();this.onJournal?.();return;}
@@ -67,7 +67,7 @@ export class InputManager {
     if(choiceButtons.length&&(event.key==='ArrowDown'||event.key==='ArrowUp')){
       event.preventDefault();const current=choiceButtons.indexOf(document.activeElement);const delta=event.key==='ArrowDown'?1:-1;choiceButtons[(current+delta+choiceButtons.length)%choiceButtons.length].focus();return;
     }
-    if (event.key === 'Enter' && !event.target.closest('button')) { event.preventDefault(); this.dialogueManager.next(); }
+    if (event.key === 'Enter' && !event.target.closest('button')) { event.preventDefault(); if(this.dialogueManager.complete)this.dialogueManager.finish();else this.dialogueManager.next(); }
     if (event.code === 'Space') { event.preventDefault(); this.dialogueManager.reveal(); }
     if (event.key === 'Escape') this.dialogueManager.finish();
   }

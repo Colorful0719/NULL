@@ -1,0 +1,61 @@
+#ch2-complete-screen,#ch3-complete-screen{overflow:auto;align-content:safe center;padding:clamp(14px,5vh,56px);gap:clamp(8px,2vh,18px)}
+#ch3-start,#ch3-menu{background:#83f5e6;color:#07162e;border:1px solid #b9fff5;border-radius:10px;font-weight:800}
+#flight-screen[hidden]{display:none}
+#flight-screen{--mint:#8ff7e7;--lav:#c1b5ff;position:fixed;inset:0;z-index:110;overflow:auto;color:#eff9ff;text-align:left;display:flex;flex-direction:column;background:radial-gradient(ellipse at 18% 65%,#173664 0,transparent 54%),radial-gradient(ellipse at 90% 15%,#302358,transparent 47%),#070f24;padding:clamp(12px,3.2vw,46px);box-sizing:border-box;line-height:1.6}
+#flight-screen *{box-sizing:border-box}
+#flight-screen>header{display:flex;justify-content:space-between;align-items:center;width:min(1060px,100%);margin:0 auto 16px;font-size:14px;color:#c1ceec;letter-spacing:.07em}
+#flight-screen button{font:inherit;letter-spacing:normal;font-weight:650;line-height:1.4;min-height:46px;min-width:0;max-width:100%;padding:10px 16px;border-radius:12px;box-shadow:none;background:#1e3056;color:#edfaff;border:1px solid #56709b;cursor:pointer;touch-action:manipulation}
+#flight-screen button:hover,#flight-screen button:focus-visible{background:#394e7d;border-color:var(--mint)}
+#flight-screen .flight-primary{background:var(--mint);color:#041b2b}
+#flight-screen>header button{font-size:14px;white-space:nowrap;padding:8px 13px;background:#111a39}
+.flight-panel{display:grid;grid-template-columns:44% 56%;width:min(1060px,100%);margin:auto;background:#0b152eef;border:1px solid #49678d;border-radius:24px;box-shadow:0 22px 65px #0005;overflow:hidden;flex-shrink:0}
+.flight-panel article{align-self:center;min-width:0;padding:clamp(20px,3vw,46px);font-size:clamp(16px,1.35vw,19px)}
+.flight-kicker{color:var(--mint);font-size:14px;letter-spacing:.16em;font-weight:700}
+.flight-panel h2{font-size:clamp(24px,2.6vw,38px);line-height:1.35;margin:12px 0 16px;outline:none;color:#f5fbff}
+.flight-panel h3{color:white;margin:12px 0;font-size:1.2em}
+.flight-body{color:#cddcf3;line-height:1.75}
+.flight-panel p{margin:10px 0}
+.flight-note{color:#ffdf9e;font-weight:500;font-size:.93em}
+.flight-note:empty{display:none}
+.flight-tag{display:inline-block;padding:3px 10px;background:#182f50;border-radius:7px;margin:3px 6px 3px 0;font-size:15px;color:#a5e4ff}
+.flight-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #26385c;padding:8px 0}
+.flight-row b{color:var(--mint);text-align:right;flex-shrink:0}
+.flight-chain{color:var(--lav);font-size:.9em}
+.flight-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}
+.flight-wide,.flight-pad{width:100%}
+.flight-wide{text-align:left}
+.flight-pad{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#flight-screen .flight-pad button{font-size:18px;background:#194569;color:#dbffff;padding:10px 2px}
+.flight-panel small{display:block;font-size:13px;color:#a3b4d1;margin-top:18px}
+.flight-visual{position:relative;display:grid;place-items:center;min-height:390px;background:radial-gradient(circle at 55% 50%,#584caf77,transparent 59%),radial-gradient(#8ee3ff80 1px,transparent 1.5px) 0 0/53px 61px,radial-gradient(#e4dbff88 1px,transparent 1.6px) 21px 7px/89px 73px,linear-gradient(150deg,#102b51,#11183b 63%,#271d4b);color:#6de5ff}
+.flight-visual svg{width:64%;display:block;filter:drop-shadow(0 0 12px #47ccff66)}
+.flight-orbit,.flight-pair{width:65%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid #7debf880;background:radial-gradient(circle,#469dd044 0 45%,transparent 46%);box-shadow:0 0 0 26px #78d8ff0b,0 0 0 57px #93a8fb09}
+.flight-orbit svg{width:39%;transform:rotate(30deg)}
+.flight-pair svg{width:34%;margin:3%}
+.flight-pair svg+svg,.flight-gold .flight-visual{color:#ffdc76}
+.flight-grid{width:min(90%,55vh);aspect-ratio:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);border:2px solid #7399c6;border-radius:14px;overflow:hidden;background:#0a193bd6}
+.flight-grid span{display:grid;place-items:center;border:1px solid #35508080}
+.f-rock:after{content:'';width:74%;height:74%;background:linear-gradient(135deg,#a094d9 22%,#7264ad 23% 67%,#4b407e 68%);clip-path:polygon(26% 0,78% 4%,100% 35%,91% 82%,50% 100%,15% 87%,0 43%)}
+.f-goal{color:#ffe690;font-size:clamp(23px,3.2vw,48px);text-shadow:0 0 14px #ffc83d;background:#ffc05219}
+@media(max-width:720px) and (orientation:portrait){
+ .flight-panel{grid-template-columns:100%}.flight-visual{min-height:0;height:104px;overflow:hidden}.flight-orbit,.flight-pair{width:110px}
+ #flight-screen[data-stage=fly] .flight-visual{height:auto;padding:10px}.flight-grid{width:min(75vw,35vh)}
+ .flight-panel article{padding:16px}.flight-panel h2{margin:5px 0 8px}.flight-actions{margin-top:10px}
+ #flight-screen>header{font-size:12px;letter-spacing:0;margin-bottom:10px}
+}
+@media(max-height:530px) and (orientation:landscape){
+ #flight-screen{padding:6px 12px}#flight-screen>header{margin-bottom:5px}#flight-screen>header button{min-height:34px;padding:5px 10px}
+ .flight-panel{grid-template-columns:38% 62%}.flight-visual{min-height:200px}.flight-grid{width:min(95%,72vh)}
+ .flight-panel article{padding:10px 16px;font-size:15px}.flight-panel h2{font-size:21px;margin:2px 0}.flight-panel p,.flight-panel small,.flight-actions{margin:5px 0}
+ #flight-screen button{min-height:40px;padding:6px 10px}.flight-row{padding:3px 0}.flight-kicker{font-size:12px}
+ .flight-visual{position:sticky;top:0}.flight-pad{gap:4px}
+}
+#flight-screen .f-beacon{color:#65ffd6;font-size:clamp(17px,3vh,34px);text-shadow:0 0 13px #32eec1}
+#flight-screen.flight-aurora .flight-visual{color:#75ffca}
+.flight-aurora .flight-orbit svg,.flight-aurora .f-ship svg{filter:drop-shadow(0 4px 3px #b86bff) drop-shadow(0 0 9px #31eeef)}
+.flight-extra{color:#89ffdb}
+@media(prefers-reduced-motion:no-preference){
+ .f-ship[style]{animation:flight-slide .16s ease-out}
+ .reduced-effects .f-ship[style]{animation:none}
+}
+@keyframes flight-slide{from{transform:translate(var(--dx),var(--dy))}to{transform:translate(0,0)}}

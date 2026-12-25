@@ -1,3 +1,4 @@
+import {ChapterThree} from '../ch3/ChapterThree.js';
 import { GameState } from './GameState.js?v=ch1summary1';
 import { GAME_MODE } from './GameMode.js';
 import { canCharacterSeePost } from '../echo/EchoVisibility.js?v=task06';
@@ -97,6 +98,7 @@ export class Game {
     this.dialogueManager = new DialogueManager({ data: this.data, view, choiceManager, saveManager: this.saveManager, onStart:(context,dialogue)=>this.beginDialogue(context,dialogue),onComplete: () => this.syncSaveUi(),onFinish:(context,dialogue,choice)=>this.finishDialogue(context,dialogue,choice) });
     this.sceneManager = new SceneManager({ gameState: this.state, dialogueManager: this.dialogueManager });
     this.inputManager = new InputManager({ root: this.root, dialogueManager: this.dialogueManager, getMapManager: () => this.mapManager,onControls:()=>this.guidanceManager.openControls(),onJournal:()=>this.guidanceManager.openJournal(),isModalOpen:()=>this.guidanceManager.modalOpen });
+    this.chapterThree=new ChapterThree(this);
     this.inputManager.start();
     this.root.querySelector('#dialogue-advance')?.addEventListener('click', () => this.dialogueManager.next());
     this.root.querySelector('#dialogue-close')?.addEventListener('click', () => {
@@ -126,6 +128,7 @@ export class Game {
   }
 
   handleMapInteraction(target) {
+    if(target.interaction?.kind==='ch3')return this.chapterThree.interact(target.interaction.role);
       if(target.interaction?.kind==='ch2_final_fragment'){
         const model=this.ch2FinalFragmentModel??this.prepareCh2FinalInformationWorld();const fragment=model?.fragments.find((item)=>item.id===target.interaction.fragmentId);if(!fragment)return '';
         const viewed=new Set(this.state.get('flags.ch2FinalViewedFragmentIds')??[]),wasReady=Boolean(this.state.get('flags.ch2FinalNorthConvergenceReady'));viewed.add(fragment.id);this.state.set('flags.ch2FinalViewedFragmentIds',[...viewed]);const ready=model.requiredIds.every((id)=>viewed.has(id));this.state.set('flags.ch2FinalNorthConvergenceReady',ready);this.syncCh2FinalGuidance();if(ready&&!wasReady)this.guidanceManager?.queueNotice('前方似乎有什麼變化。');this.saveManager.save();
@@ -289,6 +292,7 @@ export class Game {
   }
 
   finishDialogue(context={},dialogue=null,choice=null){
+    if(context.kind==='ch3')return this.chapterThree.finish(context.role);
     const returnContext=context.returnContext??this.state.get('exploration.returnContext');
     const sceneId=returnContext?.sceneId??'home_map';
     const galleryKeeperComplete=dialogue?.id==='ch1_gallery_keeper_ready';
@@ -996,7 +1000,7 @@ export class Game {
 
   startReflection(id){this.audioManager.playBGM('REFLECTION');this.reflectionManager.start(id);}
   beginReflection(definition){this.state.set('activeFlow.reflection',{id:definition.id});this.state.set('mode',GAME_MODE.REFLECTION);if(this.root?.dataset)this.root.dataset.gameMode='reflection';this.state.set('playerMovementLocked',true);this.saveManager.save();}
-  finishReflection(){const definition=this.reflectionManager.definition;this.state.set('activeFlow.reflection',null);this.state.set('exploration.returnContext',null);if(definition?.chapter==='CH2'){this.state.set('flags.ch2ReflectionComplete',true);this.startCh2Ending();return;}this.saveManager.save();this.summaryManager.start();}
+  finishReflection(){const definition=this.reflectionManager.definition;if(definition?.chapter==='CH3')return this.chapterThree.complete();this.state.set('activeFlow.reflection',null);this.state.set('exploration.returnContext',null);if(definition?.chapter==='CH2'){this.state.set('flags.ch2ReflectionComplete',true);this.startCh2Ending();return;}this.saveManager.save();this.summaryManager.start();}
 
   ensureCh2FinalDialogues(){
     this.data.characters.null??={displayName:'資料輪廓',presentationClass:'data-profile',portraits:{}};
@@ -1367,6 +1371,7 @@ export class Game {
   }
 
   resumeFromState(){
+    if(this.state.get('flags.ch2Complete')&&this.state.get('activeFlow.ch3'))return this.chapterThree.resume();
     if(this.state.get('flags.ch2Complete')){this.showCh2Complete();return;}
     // Post-Boss flows outrank the persistent "entered data world" fallback.
     // ReflectionManager restores saved answers and the submitted confirmation.

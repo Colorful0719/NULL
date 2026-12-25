@@ -131,6 +131,7 @@
         {"id":"act3_repair","displayName":"回應分享範圍","objective":"回應大家對團體照分享範圍的想法。"},
         {"id":"prepare_to_leave","displayName":"準備離開","objective":"準備離開。"}
       ]
-    }
-  ]
+    },
+{"id":"ch3_data","type":"MAIN","displayName":"星港快遞","stages":[{"id":"meet","displayName":"到走廊右上方找 MIO。","objective":"到走廊右上方找 MIO。"},{"id":"play","displayName":"完成三趟星港配送。","objective":"完成三趟星港配送。"},{"id":"trace","displayName":"找右上方的 RIN 核對航行紀錄。","objective":"找右上方的 RIN 核對航行紀錄。"},{"id":"audit","displayName":"分類資料、重建流程，再檢查設定。","objective":"分類資料、重建流程，再檢查設定。"},{"id":"reflect","displayName":"完成第三章反思。","objective":"完成第三章反思。"}]}
+]
 }

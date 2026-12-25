@@ -9,6 +9,15 @@ export class DialogueManager {
     if (!this.dialogue) throw new Error(`找不到對話：${dialogueId}`);
     const prelude=(this.dialogue.conditionalPreludes??[]).find((item)=>this.choiceManager.gameState.get(`flags.${item.flag}`)===item.equals)?.lines??[];
     this.lines=[...prelude,...this.dialogue.lines];
+    if(dialogueId==='ch3_intro'){
+      const f=this.choiceManager.gameState.get('flags');
+      const memory=f.postDeleted?'昨天我刪掉了合照。':f.consentConflictUnresolved?'昨天我保留了合照，RIN 還有點在意。':f.groupPhotoRepairChoice==='change_audience'?'昨天我改過合照的分享範圍。':'昨天我和大家談過誰能看合照。';
+      this.lines[1]={...this.lines[1],text:memory+'如果今天一張照片都沒發呢？'};
+    }
+    if(dialogueId==='ch3_rin'){
+      const c=this.choiceManager.gameState.get('activeFlow.ch3');
+      this.lines[0]={...this.lines[0],text:'你飛了 '+c.steps+' 步，重飛 '+c.retries+' 次。這些數字是你自己填上去的嗎？'};
+    }
     if(dialogueId==='ch2_landmark_public_screen'){
       const f=this.choiceManager.gameState.get('flags');
       if(f.ch2GroupPhotoPostCompleted){
