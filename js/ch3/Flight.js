@@ -15,18 +15,19 @@ export function slide(route,pos,dir){
    pos=next;
  }
 }
-export function path(route,pos){
+export function path(route,pos,target=route.goal){
  const q=[[pos,[]]],seen=new Set();
  for(const [p,moves] of q){
-  if(p===route.goal)return moves;
+  if(p===target)return moves;
+  if(p===route.goal)continue;
   if(seen.has(p))continue;
   seen.add(p);
   for(const d of Object.keys(directions))q.push([slide(route,p,d),[...moves,d]]);
  }
  return null;
 }
-export function newFlight(){
- return {stage:'intro',round:0,pos:routes[0].start,steps:0,rescues:[],retries:0,legs:[],answers:[],chain:[],feedback:'',review:[],errors:0};
+export function newFlight(audit=true){
+ return {audit,stage:'intro',round:0,pos:routes[0].start,steps:0,rescues:[],retries:0,legs:[],answers:[],chain:[],feedback:'',review:[],errors:0};
 }
 export const categories=['主動提供','功能權限','活動紀錄'];
 export function cards(c){
@@ -47,6 +48,7 @@ export const flow=[
 export const controls={gps:'定位權限',notify:'通知權限',book:'星港的航行簿',league:'聯賽站的成績',alias:'飛行代號'};
 export function apply(c,a){
  const stage=c.stage;
+ if(typeof a!=='string')return false;
  c.feedback='';
  const next=s=>{c.stage=s};
  switch(stage){
@@ -55,10 +57,10 @@ export function apply(c,a){
   c.gold=a==='gold';next('gps');break;
  case 'gps':
   if(!['allow','manual'].includes(a))return false;
-  c.gps=a==='allow';next(c.gps?'notify':'port');if(c.gps)c.port='月灣';break;
+  c.gps=a==='allow';next(c.gps?(c.audit?'fly':'notify'):'port');if(c.gps)c.port='月灣';break;
  case 'port':
   if(!['月灣','星礁'].includes(a))return false;
-  c.port=a;next('notify');break;
+  c.port=a;next(c.audit?'fly':'notify');break;
  case 'notify':
   if(!['allow','deny'].includes(a))return false;
   c.notify=a==='allow';next('fly');break;
@@ -67,9 +69,14 @@ export function apply(c,a){
   c.rescues??=[];
   c.from=null;
   if(a==='reset'){c.retries++;c.pos=route.start;c.feedback='回到出發點。先前的步數仍會記在航行簿。';break}
+  if(a==='rescue'){
+   if(c.rescues.includes(c.round)){c.feedback='本趟小艇已接回，現在可以送貨。';break}
+   const moves=path(route,c.pos,route.pickup);
+   c.feedback=moves?.length?'救援 ◆ 往「'+labels[moves[0]]+'」飛，先別碰到 ★。':'從這裡無法先到小艇，請重飛本趟。';break;
+  }
   if(a==='hint'){
    const moves=path(route,c.pos);
-   c.feedback=moves?'試試往「'+labels[moves[0]]+'」飛。':'這裡到不了終點，請按重飛。';break
+   c.feedback=moves?.length?'送貨 ★ 試試往「'+labels[moves[0]]+'」飛。':'這裡到不了終點，請按重飛。';break
   }
   if(!Object.hasOwn(directions,a))return false;
   const p=slide(route,c.pos,a);
@@ -82,7 +89,7 @@ export function apply(c,a){
   if(p===route.goal){
     c.legs.push(c.steps-c.legs.reduce((x,y)=>x+y,0));
     if(c.round===routes.length-1)next('result');
-    else {c.from=null;c.pos=routes[++c.round].start;c.feedback='送達！下一趟，讓飛船停在星星上。'}
+    else {c.from=null;c.pos=routes[++c.round].start;if(c.audit&&c.round===1)next('notify');c.feedback=c.stage==='notify'?'第一趟送達了！通知只會影響提醒，不影響救援。':'送達！下一趟，讓飛船停在星星上。'}
   }break;
  }
  case 'result':
@@ -90,6 +97,40 @@ export function apply(c,a){
   c.shared=a==='share';next('receipt');break;
  case 'receipt':
   if(a!=='back')return false;next('find');break;
+ case 'files':{
+  if(!/^file[0-2]-[0-2]$/.test(a))return false;
+  const i=Number(a[4]),k=Number(a[6]);
+  if(c.answers.includes(i))return false;
+  const card=cards(c)[i];
+  if(k!==card[1]){c.errors++;c.feedback=card[2];break}
+  c.answers.push(i);c.feedback=categories[k]+' · '+card[2];
+  if(c.answers.length===3){
+   c.active={gps:false,notify:c.notify,book:true,league:c.shared,alias:c.gold};
+   c.page='port';c.review=['port'];next('desk');
+  }break;
+ }
+ case 'desk':{
+  if(['port','league'].includes(a)){
+   c.page=a;if(!c.review.includes(a))c.review.push(a);break;
+  }
+  if(a==='finish'){
+   if(!c.review.includes('league')){c.feedback='還要查聯賽站，確認它是否收到副本。';break}
+   c.broken=0;c.cuts=[];next('proof');break;
+  }
+  const k=a.slice(4);
+  if(!a.startsWith('off-')||!(c.page==='port'?['book','alias','notify']:['league']).includes(k)||!c.active[k])return false;
+  c.active[k]=false;
+  c.feedback=({book:c.shared?'星港已刪除這份航行簿，聯賽站的狀態不會跟著變。':'星港已刪除這份航行簿。',league:'聯賽站已撤下成績，別人先前的截圖可能還在。',alias:'代號已移除，已取得的船仍可使用。',notify:'通知已關閉，資料不會跟著刪除。'})[k];break;
+ }
+ case 'proof':{
+  if(!/^link[0-2]-[0-2]$/.test(a))return false;
+  const i=Number(a[4]),k=Number(a[6]);
+  if(c.cuts.includes(k)||c.cuts.some(j=>relays(c)[j].answer===i))return false;
+  const link=relays(c)[k];
+  if(i!==link.answer){c.errors++;c.feedback=link.hint;break}
+  c.cuts.push(k);c.broken=c.cuts.length;c.feedback=link.result;
+  if(c.broken===3)next('clear');break;
+ }
  case 'sort':{
   const card=cards(c)[c.answers.length];
   if(!['0','1','2'].includes(a))return false;
@@ -156,4 +197,11 @@ export function relays(c){
  hint:'步數送出後，哪個服務手上也有一份？',answer:2,
  result:c.shared?(c.active.league?'你選擇讓聯賽站保留成績。星港不能代替它刪除。':'你另外向聯賽站要求撤下，並收到了確認。'):'MIO 得另外向聯賽站申請。你沒有參賽，這一局只要管理星港的紀錄。'}
  ];
+}
+
+export function outcome(c){
+ const notice=!c.notify?'你從未開啟通知。':c.active.notify?'你仍允許送達通知。':'你曾允許通知，後來已關閉。';
+ const port=c.active.book?'星港仍保留航行簿。':'星港已刪除航行簿。';
+ const league=!c.shared?'你沒參賽，聯賽站沒有收到成績。':c.active.league?'聯賽站仍保留成績。':'聯賽站已依你的要求撤下成績。';
+ return {notice,port,league};
 }

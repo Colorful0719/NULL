@@ -1,3 +1,4 @@
+import {outcome} from '../ch3/Flight.js';
 export class DialogueManager {
   constructor({ data, view, choiceManager, saveManager, onStart, onComplete, onFinish }) {
     this.data = data; this.view = view; this.choiceManager = choiceManager;
@@ -17,6 +18,10 @@ export class DialogueManager {
       const f=this.choiceManager.gameState.get('flags');
       const memory=f.postDeleted?'昨天我刪掉了合照。':f.consentConflictUnresolved?'昨天我保留了合照，RIN 還有點在意。':f.groupPhotoRepairChoice==='change_audience'?'昨天我改過合照的分享範圍。':'昨天我和大家談過誰能看合照。';
       this.lines[1]={...this.lines[1],text:memory+'如果今天一張照片都沒發呢？'};
+    }
+    if(dialogueId==='ch3_end'){
+      const result=outcome(this.choiceManager.gameState.get('activeFlow.ch3'));
+      this.lines.splice(1,1,...[result.notice,result.port+result.league].map(text=>({...this.dialogue.lines[1],text})));
     }
     if(dialogueId==='ch3_rin'){
       const c=this.choiceManager.gameState.get('activeFlow.ch3');

@@ -1,4 +1,4 @@
-import {apply,newFlight} from './Flight.js';
+import {apply,newFlight,outcome} from './Flight.js';
 import {FlightView} from '../views/FlightView.js';
 import {GAME_MODE} from '../core/GameMode.js';
 
@@ -81,7 +81,7 @@ export class ChapterThree {
   g.state.set('activeFlow.dialogue',null);g.state.set('exploration.returnContext',null);
   if(role==='intro')c.stage='meet';
   if(role==='mio')c.stage='reward';
-  if(role==='rin')c.stage='sort';
+  if(role==='rin')c.stage=c.audit?'files':'sort';
   if(role==='end')c.stage='reflect';
   this.store(c);
   if(role==='mio'||role==='rin'){
@@ -113,11 +113,13 @@ export class ChapterThree {
   if(c.broken!==3||!g.state.get('reflections').some(x=>x.id==='ch3_reflection')||!['reflect','complete'].includes(c.stage))return;
   c.stage='complete';g.state.set('chapter','CH3_COMPLETE');g.state.set('flags.ch3Complete',true);
   g.state.set('quests.ch3_data.status','completed');
+  g.state.set('quests.ch1_guidance',{discovered:true,currentStage:'ch3_complete',status:'COMPLETED',completed:true,objective:'第三章已完成',progress:1,maxProgress:1});
+  const result=outcome(c);
   g.state.set('activeFlow.reflection',null);g.state.set('mode',GAME_MODE.MENU);g.state.set('playerMovementLocked',true);
   g.root.dataset.gameMode='ch3-complete';this.hide();
   const screen=g.root.querySelector('#ch3-complete-screen');
   screen.hidden=false;
-  g.root.querySelector('#ch3-recap').textContent='三趟配送共 '+c.steps+' 步。救援 '+(c.rescues?.length||0)+' 艘小艇。'+(c.rescues?.length===3?'取得極光船！':'')+(c.gold?'你用代號換了金船。':'你沒有提供代號。')+(c.shared?c.active.league?'聯賽站仍保留成績。':'你請聯賽站撤下了成績。':'你沒有送出聯賽成績。')+(c.active.book?'星港仍保留航行簿。':'你刪除了星港的航行簿。');
+  g.root.querySelector('#ch3-recap').textContent='三趟配送共 '+c.steps+' 步。救援 '+(c.rescues?.length||0)+' 艘小艇。'+(c.rescues?.length===3?'取得極光船！':'')+(c.gold?'你用代號換了金船。':'你沒有提供代號。')+result.notice+result.port+result.league;
   g.audioManager.stopBGM({fade:500});this.store(c);
  }
 }

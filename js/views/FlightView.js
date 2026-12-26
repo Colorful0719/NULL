@@ -19,7 +19,7 @@ function grid(c){
  }).join('')+'</div>';
 }
 export function flightPanel(c){
- const steps=c.steps+' 步',eff=c.steps<=12?'精準航行':'探索航行';
+ const steps=c.steps+' 步';
  const primary='flight-primary';
  let title,body='',actions='',visual='';
  const row=(key,value)=>'<div class="flight-row"><span>'+key+'</span><b>'+value+'</b></div>';
@@ -37,21 +37,56 @@ export function flightPanel(c){
  case 'port':
  title='選一座出發港';body='選擇要停靠的港口，不需要提供你的位置。';actions=btn('月灣','月灣')+btn('星礁','星礁');break;
  case 'notify':
- title='送達時要提醒嗎？';body='已'+(c.gps?'依模擬位置自動選擇':'手動選擇')+c.port+'港。允許通知後，完成配送會有一則站內提醒。關閉通知也能看紀錄。';
+ title=c.round===1?'全部送達時要收到提醒嗎？':'送達時要提醒嗎？';body='已'+(c.gps?'依模擬位置自動選擇':'手動選擇')+c.port+'港。允許通知後，完成配送會有一則站內提醒。關閉通知也能看紀錄。';
  actions=choice('允許通知','不用提醒');break;
  case 'fly':
  title=['01　月台出發','02　穿過星礁','03　最後的信標'][c.round];visual=grid(c);
  body=tag(c.port+'港')+tag(steps)+tag('救援 '+(c.rescues?.length||0)+'／3')+'<p>方向鍵、WASD 或點按。滑到障礙前才停。停在 ★ 送達，自動進下一趟。</p><p class="flight-extra">'+(c.rescues?.includes(c.round)?'本趟小艇已救援 ✓':'選做：先停在 ◆ 救小艇。救滿三艘換極光船。')+'</p>';
- actions='<div class="flight-pad">'+Object.keys(labels).map(k=>btn(k,({up:'↑',left:'←',right:'→',down:'↓'})[k]+labels[k])).join('')+'</div>'+btn('reset','本趟重飛')+btn('hint','航線提示');break;
+ actions='<div class="flight-pad">'+Object.keys(labels).map(k=>btn(k,({up:'↑',left:'←',right:'→',down:'↓'})[k]+labels[k])).join('')+'</div>'+btn('reset','本趟重飛')+btn('hint','送貨提示')+btn('rescue','救援提示');break;
  case 'result':
  title='三趟全數送達！';
  if(c.rescues?.length===3)visual='<div class="flight-orbit">'+ship+'</div>';
- body=(c.notify?tag('新通知 · 包裹已送達'):'')+row('星港航行簿',steps+' · '+eff)+row('救援 '+(c.rescues?.length||0)+'／3',c.rescues?.length===3?'極光船已解鎖':'本局最短路線 9 步')+row('各趟步數',c.legs.join(' ／ '))+row('重飛次數',c.retries)+'<p>要參加聯賽嗎？另一個服務「聯賽站」會收到本局步數，用隨機編號登上成績表。兩邊各存一份。</p>';
+ body=(c.notify?tag('新通知 · 包裹已送達'):'')+row('星港航行簿',steps+(c.steps===9?' · 最短配送':' · 三趟送達'))+row('救援 '+(c.rescues?.length||0)+'／3',c.rescues?.length===3?'全員獲救 · 極光船已解鎖':'選做 · 不影響配送')+row('各趟步數',c.legs.join(' ／ '))+row('重飛次數',c.retries)+'<p>要參加聯賽嗎？另一個服務「聯賽站」會收到本局步數，用隨機編號登上成績表。兩邊各存一份。</p>';
  actions=btn('share','送出步數・參加聯賽',primary)+btn('keep','只留在星港');break;
  case 'receipt':
  title=c.shared?'聯賽站已收到步數':'步數只留在星港';
  body=row('星港名冊',c.gold?'小彗星':'未填代號')+row('星港航行簿',c.port+'港 · '+steps)+row('聯賽站',c.shared?'已收到 '+steps:'沒收到')+'<p>RIN 想知道，明明沒填步數，怎麼會有這本航行簿？</p>';
  actions=btn('back','回走廊找 RIN',primary);break;
+ case 'files':
+ case 'proof':{
+  const proof=c.stage==='proof';
+  const done=proof?c.cuts:c.answers;
+  title=proof?'RELAY · 用證據拆線':'星港資料室 · 線索歸檔';
+  const evidence=proof?[
+   c.gps?'選港頁｜定位已到期，另有手動選港鍵':'出發單｜手選'+c.port+'港，定位未開啟',
+   '本機逐趟紀錄｜'+c.legs.join(' ＋ ')+' ＝ '+steps,
+   c.shared?'聯賽回條｜'+(c.active.league?'本站另存 '+steps:'本站已另行撤下成績'):'MIO 的示範回條｜聯賽站另存成績，須向本站申請撤下'
+  ]:cards(c).slice(0,3).map(x=>x[0]);
+  const targets=proof?relays(c).map(x=>x.claim):categories;
+  const taken=i=>proof?done.some(k=>relays(c)[k].answer===i):done.includes(i);
+  const chips=evidence.map((label,i)=>taken(i)?'':'<button type="button" draggable="true" data-chip="'+i+'" aria-pressed="false">'+label+'</button>').join('');
+  visual='<div class="case-stack">'+(proof?relayArt(done.length):'<b>▰　待查資料</b>')+chips+'</div>';
+  body=tag('已完成 '+done.length+'／3')+'<p>拖曳'+(proof?'證據到錯誤說法':'卡片到資料夾')+'，或先點卡片再點目標。可自由選順序。</p>';
+  actions=targets.map((label,i)=>proof&&done.includes(i)?'':'<button type="button" class="case-target" data-bin="'+i+'">'+(proof?'×　':'▰　')+label+'</button>').join('');
+  break;
+ }
+ case 'desk':{
+  const port=c.page==='port';
+  title='資料管理員 · '+(port?'星港':'聯賽站');
+  const tab=(id,name)=>btn(id,name,c.page===id?primary:'');
+  const remove=(id,label)=>c.active[id]?btn('off-'+id,label):'';
+  visual='<div class="case-stack"><b>資料去向　'+c.review.length+'／2</b>'+tab('port','01　星港航行簿')+tab('league','02　聯賽站')+'<p>蒐集 · 移動時數步數<br>儲存 · 寫入航行簿<br>使用 · 比對是否最短送達<br>傳遞 · '+(c.shared?'已送聯賽站':'未參賽，沒有送出')+'</p></div>';
+  if(port){
+    body=row('航行簿',c.active.book?c.port+'港 · '+c.legs.join(' + ')+' 步':'已刪除')+row('代號',c.active.alias?'小彗星':c.gold?'已移除':'未提供')+row('定位',c.gps?'一次定位已到期':'從未允許')+row('通知',c.active.notify?'允許中':c.notify?'已撤回':'從未允許');
+    actions=remove('notify','關閉通知')+remove('alias','移除代號')+remove('book','刪除航行簿');
+  }else{
+    body=row('本站成績',c.active.league?steps:c.shared?'已撤下':'未收到')+'<p>'+(c.shared?'聯賽站獨立保存成績。撤下不會清掉別人已存的截圖。':'這局只在星港處理步數。MIO 參賽後，聯賽站另存成績，得另外申請撤下。')+'</p>';
+    actions=remove('league','請聯賽站撤下成績');
+  }
+  body+='<p class="case-note">只刪除情境內的資料。本機仍保留步數與學習進度供查案和反思，主選單「設定與存檔」可清除進度與備份。</p>';
+  actions+=c.review.length===2?btn('finish','保留目前設定 · 迎戰 RELAY',primary):btn('league','查另一份紀錄 →',primary);
+  break;
+ }
  case 'sort':
  title='這一筆從哪裡來？';
  body=tag('分類 '+(c.answers.length+1)+'／5')+'<h3>'+cards(c)[c.answers.length][0]+'</h3>';
@@ -97,7 +132,31 @@ export function flightPanel(c){
 export class FlightView{
  constructor(root,act){
   this.screen=root.querySelector('#flight-screen');
+  let drag=null;
+  const place=(chip,bin)=>{
+   if(chip==null){this.screen.querySelector('.flight-note').textContent='先選一張卡片。';return}
+   drag=null;act((this.screen.dataset.stage==='proof'?'link':'file')+chip+'-'+bin);
+  };
+  this.screen.addEventListener('dragstart',ev=>{
+   const chip=ev.target.closest('[data-chip]');if(!chip)return;
+   drag=chip.dataset.chip;ev.dataTransfer.setData('text/plain',drag);
+  });
+  this.screen.addEventListener('dragover',ev=>{if(drag!=null&&ev.target.closest('[data-bin]'))ev.preventDefault()});
+  this.screen.addEventListener('drop',ev=>{
+   const bin=ev.target.closest('[data-bin]');if(!bin||drag==null)return;
+   ev.preventDefault();place(drag,bin.dataset.bin);
+  });
+  this.screen.addEventListener('dragend',()=>{drag=null});
   this.screen.addEventListener('click',ev=>{
+   if(['files','proof'].includes(this.screen.dataset.stage)){
+    const chip=ev.target.closest('[data-chip]'),bin=ev.target.closest('[data-bin]');
+    if(chip){
+     for(const el of this.screen.querySelectorAll('[data-chip]'))el.setAttribute('aria-pressed',String(el===chip));
+     this.screen.querySelector('.flight-note').textContent='已選「'+chip.textContent+'」，再選放置位置。';
+     return;
+    }
+    if(bin)return place(this.screen.querySelector('[data-chip][aria-pressed="true"]')?.dataset.chip,bin.dataset.bin);
+   }
    const action=ev.target.closest('[data-flight]')?.dataset?.flight;
    if(action)act(action);
   });
@@ -114,7 +173,8 @@ export class FlightView{
   this.screen.querySelector('.flight-panel').innerHTML=flightPanel(c);
   const same=previous===c.stage&&focus?this.screen.querySelector('[data-flight="'+focus+'"]'):null;
   (same||this.screen.querySelector('h2')).focus({preventScroll:true});
-  if(previous!==c.stage)this.screen.scrollTop=0;
+  if(['files','proof'].includes(c.stage))this.screen.querySelector('[data-chip]')?.focus({preventScroll:true});
+  if(previous!==c.stage||['files','desk','proof'].includes(c.stage))this.screen.scrollTop=0;
  }
  close(){this.screen.hidden=true}
 }

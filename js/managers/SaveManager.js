@@ -73,6 +73,11 @@ export class SaveManager {
     }
   }
 
+  eraseLearning(){
+    this.storage.removeItem(SAVE_KEY+'.backup');
+    this.storage.removeItem(SAVE_KEY);
+    this.gameState.replace(initialGameState);
+  }
   reset() {
     this.backup();
     this.storage.removeItem(SAVE_KEY);

@@ -77,3 +77,15 @@
 #puzzle-progress .evidence-pick{min-width:38px;min-height:34px;background:#142649;color:#e7f6ff;border:1px solid #97beef;border-radius:6px;margin:2px}
 #puzzle-progress .evidence-pick[aria-pressed=true]{color:#05162b;background:#87f6d6}
 @media(max-height:480px){.link-lab button{min-height:34px;padding:5px}.link-lab p{margin:6px 0}.audience-change strong{padding:2px 4px}}
+
+#flight-screen:is([data-stage=files],[data-stage=desk],[data-stage=proof]) .flight-visual{height:auto;min-height:0;padding:clamp(10px,2vw,25px);overflow:visible}
+.case-stack{display:grid;gap:10px;width:100%;color:#c7eeff}
+.case-stack svg{max-height:120px;justify-self:center}
+.case-stack p,.case-note{font-size:14px;margin:0;line-height:1.6}
+#flight-screen .case-stack button,#flight-screen .case-target{width:100%;text-align:left;white-space:normal}
+#flight-screen [data-chip]{cursor:grab;border-left:4px solid #75f6dc;background:#122e4c}
+#flight-screen [data-chip][aria-pressed=true]{background:#a3ffeb;color:#082442}
+#flight-screen .case-target{border:2px dashed #9d99e7;flex:1 0 100%;background:#24224b}
+#flight-screen button:focus-visible{outline:3px solid #ffe392;outline-offset:1px}
+#flight-screen .case-note{padding:9px;border-left:3px solid #a59bff;background:#242447;color:#e6dcff}
+@media(max-width:700px),(max-height:500px){.case-stack svg{display:none}#flight-screen .case-stack button,#flight-screen .case-target{padding:7px;font-size:14px;min-height:42px}.case-stack{gap:6px}}

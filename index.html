@@ -38,7 +38,7 @@
       <nav class="main-menu" aria-label="主選單">
         <button type="button" data-action="start">開始遊戲</button>
         <button type="button" data-action="continue" disabled aria-describedby="save-status">繼續遊戲</button>
-        <button type="button" data-action="settings">設定</button>
+        <button type="button" data-action="settings">設定與存檔</button>
       </nav>
       <p id="save-status" class="status-text" role="status">尚未建立存檔</p>
       <p id="data-status" class="data-status">正在載入資料層…</p>
@@ -52,12 +52,12 @@
         <div>
           <button type="button" data-action="save">儲存進度</button>
           <button type="button" data-action="load" data-requires-save>讀取進度</button>
-          <button type="button" data-action="reset" data-requires-save>重設存檔</button><button type="button" data-action="restore" hidden>還原上次備份</button>
+          <button type="button" data-action="reset" data-requires-save>重設存檔</button><button type="button" data-action="restore" hidden>還原上次備份</button><button type="button" data-action="erase-learning">清除本機三章進度與備份</button>
         </div>
         <p>沿著照片留下的線索，找回被忽略的界線。</p>
         <fieldset class="feedback-settings"><legend>音訊與戰鬥回饋</legend><label><input id="audio-mute" type="checkbox"> 全部靜音</label><label><input id="bgm-mute" type="checkbox"> 背景音樂靜音</label><label><input id="sfx-mute" type="checkbox"> 音效靜音</label><label>背景音樂 <input id="bgm-volume" type="range" min="0" max="100" value="38"></label><label>音效 <input id="sfx-volume" type="range" min="0" max="100" value="18"></label><label><input id="reduced-effects" type="checkbox"> 降低特效</label></fieldset>
       </section>
-      <p class="step-label">v3.1 · 第一至第三章</p>
+      <p class="step-label">v3.2 · 第一至第三章</p>
     </section>
     <section id="dialogue-scene" class="dialogue-scene" aria-label="事件對話場景" hidden>
       <header class="scene-header"><span data-dialogue-label>事件對話</span><strong data-scene-name></strong></header>

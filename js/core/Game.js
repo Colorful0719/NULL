@@ -1097,6 +1097,11 @@ export class Game {
   returnToMainMenu(){this.phoneManager?.hide();['#dialogue-scene','#map-screen','#battle-screen','#puzzle-screen','#memory-investigation-screen','#reflection-screen','#chapter-summary-screen','#echo-screen','#survey-screen','#environment-closeup-screen','#phone-screen','#final-entry-screen','#ch2-complete-screen'].forEach((selector)=>{const node=this.root.querySelector(selector);if(node)node.hidden=true;});this.root.querySelector('#title-screen').hidden=false;this.audioManager.stopBGM({fade:500});this.state.set('mode',GAME_MODE.MENU);if(this.root?.dataset)this.root.dataset.gameMode='menu';this.state.set('playerMovementLocked',true);this.saveManager.save();this.syncSaveUi();}
 
   handleAction(action) {
+    if(action==='erase-learning'){
+      const scope=this.root.querySelector('[data-action="erase-learning"]').textContent;
+      if(!window.confirm(scope+'？本瀏覽器此版本的主存檔、備份、選擇和反思都會永久清除，無法還原。其他版本不受影響。'))return;
+      this.saveManager.eraseLearning();this.syncSaveUi();return '已清除本版本的本機學習紀錄與備份。';
+    }
     if(action==='restore'){
       if(!window.confirm('還原上次備份？現有進度會換到備份位置。'))return;
       this.saveManager.restoreBackup();this.syncSaveUi();return;
