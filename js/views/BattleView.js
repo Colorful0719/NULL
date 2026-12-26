@@ -30,10 +30,32 @@ export class BattleView {
     this.playerEmotion.textContent=EmotionSystem.label(model.player.emotion); this.enemyEmotion.textContent=EmotionSystem.label(model.enemy.emotion);
     const statuses=StatusSystem.describe(model.player.statuses); this.playerStatuses.textContent=statuses.length?statuses.join('、'):'無';
     this.turn.textContent=String(model.round); this.phase.textContent=model.phaseLabel;
-    this.intent.textContent=model.enemy.intent; this.clue.textContent=model.clue || '尚未發現';
+    this.intent.textContent=model.strategy?.intent||model.enemy.intent; this.clue.textContent=model.clue || '尚未發現';
     const tips={sharer:'照片可能被快速複製；觀察能幫你理解它的行動。',tracker:'不同資訊正在被連結；觀察可能揭露新的線索。',album:'每一階段呈現不同的照片問題，留意目前的變化。'};if(model.isBoss)tips.album=model.askFirstUnlocked?'現在可以先詢問。':'先詢問還需要：'+[model.bossPhase?.id!=='phase_3_profile'?'第三階段':'',!model.hasEvidence?'完成 RIN 支線或三組回憶':'',model.observeCount<2?'觀察 '+(2-model.observeCount)+' 次':'',!model.communicateCount?'溝通 1 次':''].filter(Boolean).join('、');
     this.tip.textContent=`提示：${tips[model.enemy.id]??'觀察可能揭露新的資訊。'}`;
-    this.commands.querySelectorAll('button').forEach((button)=>{ button.disabled=!model.canAct || button.dataset.locked==='true'; });this.communicate.disabled=!model.canAct||!model.isBoss;this.askFirst.hidden=!model.isBoss;this.askFirst.disabled=!model.canAct||!model.askFirstUnlocked;
+    this.commands.querySelectorAll('button').forEach((button)=>{ button.disabled=!model.canAct || button.dataset.locked==='true'; });this.communicate.disabled=!model.canAct||!model.isBoss;this.communicate.hidden=!model.isBoss;this.askFirst.hidden=!model.isBoss||!model.askFirstUnlocked;this.askFirst.disabled=!model.canAct||!model.askFirstUnlocked;
+    const plan=model.strategy??{};
+    for(const [key,label,detail] of [['COUNTER',plan.counter,plan.reason],['ALLY',plan.helper,'8 SP · 一次']]){
+      const el=this.commands.querySelector(key==='COUNTER'?'[data-counter-slot="first"]':'[data-battle-action="ALLY"]');if(!el)continue;
+      if(key==='COUNTER')el.dataset.battleAction='COUNTER';
+      el.hidden=!label;if(!label)continue;
+      el.querySelector('strong').textContent=label;el.querySelector('small').textContent=detail;
+      el.disabled=!model.canAct||key==='ALLY'&&model.player.sp<8;
+    }
+    const extra=this.commands.querySelector('[data-counter-slot="second"]');
+    if(extra)extra.hidden=true;
+    if(extra&&plan.alternative){
+      const buttons=[this.commands.querySelector('[data-counter-slot="first"]'),extra];
+      if(plan.slot%2)buttons.reverse();
+      buttons.forEach((el,i)=>{
+        el.hidden=false;el.disabled=!model.canAct;el.dataset.battleAction='MASK_'+((plan.slot+i)%3);
+        el.querySelector('strong').textContent=i?plan.alternative:plan.counter;
+        el.querySelector('small').textContent='阻止拼接';
+      });
+    }
+    if(model.askFirstUnlocked)this.tip.textContent='證據已連上！選「先詢問」可保留回憶、達成特殊勝利。';
+    if(plan.intent&&!model.askFirstUnlocked)this.tip.textContent=plan.counter?'可用「'+plan.counter+'」打斷行動。':'先觀察，取得一次防護並找出對策。';
+    if(plan.alternative)this.tip.textContent='看敵方預告，選出能阻止這次推論的遮蔽方式。';
     const battleKey=`${model.enemy.id}:${model.phaseLimit??'normal'}`;if(this.lastBattleKey!==battleKey){this.lastBattleKey=battleKey;this.feedback('battle-enter',{enemyId:model.enemy.id,phaseId:model.bossPhase?.id});}
     if(model.isBoss&&this.lastBossPhase&&this.lastBossPhase!==model.bossPhase?.id)this.feedback('phase-transition',{phaseId:model.bossPhase?.id});
     if(model.isBoss)this.lastBossPhase=model.bossPhase?.id??this.lastBossPhase;

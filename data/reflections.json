@@ -191,6 +191,7 @@
           ]
         }
       ]
-    }
+    },
+    {"id":"ch4_reflection","chapter":"CH4","displayName":"交棒之後，那句話呢？","introduction":"想一想自己和朋友可能有什麼不同的期待。","completeMessage":"反思已保存。看看這次的訊息去了哪裡。","completeButtonLabel":"完成第四章","questions":[{"id":"ch4_q0","prompt":"RIN 說「可以跟 KAI 說」，你想再確認什麼？","options":[{"id":"c4_0_0","label":"哪幾句可以分享"},{"id":"c4_0_1","label":"哪些人可以收到"},{"id":"c4_0_2","label":"可以留多久"}]},{"id":"ch4_q1","prompt":"班群在問早自習幾點練接力，截圖會帶到同學的心事。你會怎麼做？","options":[{"id":"c4_1_0","label":"請發訊息的人另寫公告"},{"id":"c4_1_1","label":"先問過，再只貼集合地點"},{"id":"c4_1_2","label":"先不傳，請體育股長提醒全班"}]},{"id":"ch4_q2","prompt":"如果掉棒的心事傳到班群，RIN 希望大家別再轉傳，你會先做什麼？","options":[{"id":"c4_2_0","label":"問他希望如何處理"},{"id":"c4_2_1","label":"收回貼文，再說明限制"},{"id":"c4_2_2","label":"聯絡收件人處理副本"}]}]}
   ]
 }

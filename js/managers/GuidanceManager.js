@@ -23,6 +23,10 @@ export class GuidanceManager {
   noticeBoardObjective(){return null;}
   noticeBoardSideQuest(sceneId=this.gameState.get('sceneId')){const scene=this.scenes.find((item)=>item.id===sceneId);const count=(scene?.entities??[]).filter((entity)=>entity.interaction?.noticeBoard).length;if(!count)return null;const objective=this.noticeBoardSideObjective(sceneId);return{title:'公布欄調查',description:'看看照片與公告在環境中留下了哪些片段。',objective:objective??'這個區域的公布欄已調查完成。',completed:objective===null};}
   currentMain(sceneId=this.gameState.get('sceneId')){
+    if(sceneId==='ch4_school'){
+      const done=this.gameState.get('flags.ch4Complete');
+      return {id:done?'ch4_complete':'ch4_rin',title:'第四章 · 通訊隱私與控制',description:'陪 RIN 處理私人對話。',objective:done?'第四章已完成':'到走廊右上方找 RIN，她在 MIO 左邊。',completed:!!done};
+    }
     if(sceneId==='ch3_school'){
       if(this.gameState.get('flags.ch3Complete'))return {id:'ch3_complete',title:'第三章 · 星港快遞',description:'已查明三條連線。',objective:'第三章已完成',completed:true};
       const find=this.gameState.get('activeFlow.ch3.stage')==='find';

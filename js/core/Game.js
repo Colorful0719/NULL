@@ -1,3 +1,4 @@
+import {ChapterFour} from '../ch4/ChapterFour.js';
 import {ChapterThree} from '../ch3/ChapterThree.js';
 import { GameState } from './GameState.js?v=ch1summary1';
 import { GAME_MODE } from './GameMode.js';
@@ -98,13 +99,23 @@ export class Game {
     this.dialogueManager = new DialogueManager({ data: this.data, view, choiceManager, saveManager: this.saveManager, onStart:(context,dialogue)=>this.beginDialogue(context,dialogue),onComplete: () => this.syncSaveUi(),onFinish:(context,dialogue,choice)=>this.finishDialogue(context,dialogue,choice) });
     this.sceneManager = new SceneManager({ gameState: this.state, dialogueManager: this.dialogueManager });
     this.inputManager = new InputManager({ root: this.root, dialogueManager: this.dialogueManager, getMapManager: () => this.mapManager,onControls:()=>this.guidanceManager.openControls(),onJournal:()=>this.guidanceManager.openJournal(),isModalOpen:()=>this.guidanceManager.modalOpen });
-    this.chapterThree=new ChapterThree(this);
+    this.chapterThree=new ChapterThree(this);this.chapterFour=new ChapterFour(this);
     this.inputManager.start();
     this.root.querySelector('#dialogue-advance')?.addEventListener('click', () => this.dialogueManager.next());
     this.root.querySelector('#dialogue-close')?.addEventListener('click', () => {
       this.dialogueManager.finish();
     });
-    this.root.querySelector('#battle-commands')?.addEventListener('click',(event)=>{ const button=event.target.closest('[data-battle-action]'); if(button){battleView.playUiSound('ui_confirm');this.battleManager.act(button.dataset.battleAction);} });
+    this.root.querySelector('#battle-commands')?.addEventListener('click',(event)=>{ const button=event.target.closest('[data-battle-action]'); if(button){
+      if(button.dataset.battleAction==='EMOTION'){
+        const dlg=this.root.querySelector('#stance-picker');
+        if(dlg?.showModal){
+          const b=this.battleManager.battle;
+          dlg.querySelectorAll('[value^="SET_"]').forEach(el=>el.disabled=b.player.sp<5||b.tactics?.cooldown);
+          dlg.returnValue='';dlg.onclose=()=>{if(dlg.returnValue.startsWith('SET_'))this.battleManager.act(dlg.returnValue)};
+          dlg.showModal();return;
+        }
+      }
+      battleView.playUiSound('ui_confirm');this.battleManager.act(button.dataset.battleAction);} });
     this.root.querySelector('#battle-commands')?.addEventListener('focusin',(event)=>{if(event.target.closest('button:not(:disabled)'))battleView.playUiSound('ui_cursor');});
     this.root.querySelector('#battle-exit')?.addEventListener('click',()=>{battleView.playUiSound('ui_cancel');this.battleManager.exit();});
     this.root.querySelector('#puzzle-submit')?.addEventListener('click',()=>this.puzzleManager.submit());
@@ -128,6 +139,7 @@ export class Game {
   }
 
   handleMapInteraction(target) {
+    if(target.interaction?.kind==='ch4'){this.chapterFour.act(target.interaction.role);return '';}
     if(target.interaction?.kind==='ch3')return this.chapterThree.interact(target.interaction.role);
       if(target.interaction?.kind==='ch2_final_fragment'){
         const model=this.ch2FinalFragmentModel??this.prepareCh2FinalInformationWorld();const fragment=model?.fragments.find((item)=>item.id===target.interaction.fragmentId);if(!fragment)return '';
@@ -993,7 +1005,7 @@ export class Game {
       if(battle.phaseLimit==='phase_3_profile')this.state.set('flags.albumAwaitingParent',true);
     }
     if(battle?.isBoss&&battle.phase==='DEFEAT'){
-      this.mapManager.enter(returnContext?.sceneId??'album_town');this.state.set('exploration.returnContext',null);this.saveManager.save();this.mapManager.view.showMessage?.('你暫時撤退，相簿房間仍可再次挑戰。');return;
+      this.mapManager.enter(returnContext?.sceneId??'album_town');this.state.set('exploration.returnContext',null);this.saveManager.save();this.mapManager.view.showMessage?.('已恢復生命。按 E 重試本階段，先觀察再使用對策。');return;
     }
     if(context.afterDialogueId){
       this.dialogueManager.start(context.afterDialogueId,this.data.scenes.find((item)=>item.id===returnContext?.sceneId)?.displayName??'探索場景',{kind:'battle_result',overlay:true,returnContext,questMessage:context.questMessage});
@@ -1006,7 +1018,7 @@ export class Game {
 
   startReflection(id){this.audioManager.playBGM('REFLECTION');this.reflectionManager.start(id);}
   beginReflection(definition){this.state.set('activeFlow.reflection',{id:definition.id});this.state.set('mode',GAME_MODE.REFLECTION);if(this.root?.dataset)this.root.dataset.gameMode='reflection';this.state.set('playerMovementLocked',true);this.saveManager.save();}
-  finishReflection(){const definition=this.reflectionManager.definition;if(definition?.chapter==='CH3')return this.chapterThree.complete();this.state.set('activeFlow.reflection',null);this.state.set('exploration.returnContext',null);if(definition?.chapter==='CH2'){this.state.set('flags.ch2ReflectionComplete',true);this.startCh2Ending();return;}this.saveManager.save();this.summaryManager.start();}
+  finishReflection(){const definition=this.reflectionManager.definition;if(definition?.chapter==='CH4')return this.chapterFour.complete();if(definition?.chapter==='CH3')return this.chapterThree.complete();this.state.set('activeFlow.reflection',null);this.state.set('exploration.returnContext',null);if(definition?.chapter==='CH2'){this.state.set('flags.ch2ReflectionComplete',true);this.startCh2Ending();return;}this.saveManager.save();this.summaryManager.start();}
 
   ensureCh2FinalDialogues(){
     this.data.characters.null??={displayName:'資料輪廓',presentationClass:'data-profile',portraits:{}};
@@ -1390,6 +1402,7 @@ export class Game {
       this.state.set('quests.ch1_album_path.status','completed');
       this.saveManager.save();
     }
+    if(this.state.get('flags.ch3Complete')&&this.state.get('activeFlow.ch4'))return this.chapterFour.resume();
     if(this.state.get('flags.ch2Complete')&&this.state.get('activeFlow.ch3'))return this.chapterThree.resume();
     if(this.state.get('flags.ch2Complete')){this.showCh2Complete();return;}
     // Post-Boss flows outrank the persistent "entered data world" fallback.
