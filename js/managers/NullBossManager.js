@@ -7,9 +7,14 @@ const DIRECTIONS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,
 export class NullBossManager {
   constructor({root,state,saveManager,onExit}){
     Object.assign(this,{root,state,saveManager,onExit});this.view=new NullBossView(root);this.keys=new Set();this.pointers=new Map();this.phase='CLOSED';this.narrativePaused=false;this.collapseReady=false;
-    this.view.action.addEventListener('click',()=>{if(this.narrativePaused){if(this.view.advanceNarrative?.()){this.flow.narrative.pending.page=this.view.narrativeIndex;this.persistBoundary();return;}return this.resumeNarrative();}if(this.phase==='COMPLETE')return this.exit();this.startDodge();});
+    this.view.link?.addEventListener?.('click',()=>{if(this.phase==='DODGE'&&!this.narrativePaused)this.openLinks()});
+    this.view.action.addEventListener('click',()=>{
+      if(this.narrativePaused){if(this.view.advanceNarrative?.()){this.flow.narrative.pending.page=this.view.narrativeIndex;this.persistBoundary();return;}return this.resumeNarrative();}if(this.phase==='COMPLETE')return this.exit();this.startDodge();});
     this.view.interact.addEventListener('click',()=>this.interactNode());
-    this.keydown=e=>{if(e.code==='KeyE'&&this.phase==='DODGE'&&!this.narrativePaused){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.interactNode();return;}if(this.phase==='CLOSED'||this.narrativePaused)return;if(DIRECTIONS[e.code]){e.preventDefault();e.stopImmediatePropagation();if(this.phase==='DODGE'){this.keys.add(e.code);if(!e.repeat){let x=0,y=0;for(const key of this.keys){x+=DIRECTIONS[key][0];y+=DIRECTIONS[key][1];}this.field.move(Math.sign(x),Math.sign(y),.025);this.view.render(this.field);}}}};
+    this.keydown=e=>{
+      if(this.linkPaused)return;
+      if(e.code==='KeyQ'&&this.phase==='DODGE'&&!this.narrativePaused&&!e.repeat){e.preventDefault();this.openLinks();return;}
+      if(e.code==='KeyE'&&this.phase==='DODGE'&&!this.narrativePaused){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.interactNode();return;}if(this.phase==='CLOSED'||this.narrativePaused)return;if(DIRECTIONS[e.code]){e.preventDefault();e.stopImmediatePropagation();if(this.phase==='DODGE'){this.keys.add(e.code);if(!e.repeat){let x=0,y=0;for(const key of this.keys){x+=DIRECTIONS[key][0];y+=DIRECTIONS[key][1];}this.field.move(Math.sign(x),Math.sign(y),.025);this.view.render(this.field);}}}};
     this.keyup=e=>this.keys.delete(e.code);document.addEventListener('keydown',this.keydown,true);document.addEventListener('keyup',this.keyup,true);
     this.release=()=>{this.keys.clear();this.pointers.clear();this.lastTime=null;};window.addEventListener('blur',this.release);document.addEventListener('visibilitychange',this.release);
     const controls=this.view.screen.querySelector('.null-boss-directions');
@@ -59,7 +64,40 @@ export class NullBossManager {
   }
   restorePendingNarrative(){const pending=this.flow.narrative.pending;if(!pending)return false;const lines=narrativeEventLines(pending.event,this.flow.plan);if(!lines.length){this.flow.narrative.pending=null;this.narrativePaused=false;this.persistBoundary();if(this.phase==='PLAYER')this.startDodge();return false;}this.narrativePaused=true;this.release();this.view.showNarrative?.(lines,pending.event,pending.page);this.trace('NARRATIVE_RESTORED',{event:pending.event});return true;}
   resumeNarrative(){if(!this.narrativePaused)return;const next=this.flow.narrative.pending?.next;this.flow.narrative.pending=null;this.narrativePaused=false;this.persistBoundary();this.trace('NARRATIVE_RESUME',{next});if(next==='startDodge'||this.phase==='PLAYER')this.startDodge();this.assertInteractiveState('resumeNarrative');}
-  interactNode(){if(this.phase!=='DODGE'||this.narrativePaused||!this.field.interact())return false;this.flow.profileStability=this.field.profileStability;this.view.showReaction?.(['連結鬆開了。資訊仍然存在。'],'node_break');this.persistBoundary();this.view.render(this.field);this.trace('NODE_BROKEN',{node:this.field.resolvedNodes.length});return true;}
+  linkCards(){
+    const f=this.state.get('flags')??{};
+    const scope=({private:'僅自己',public:'公開',friends:'朋友',selected:'指定對象'})[f.act2Audience]??'你選的範圍';
+    const live=f.act1LocationMode==='current'&&f.act1Timing==='now'&&f.ch2ConsequenceRoute==='high';
+    const publicBefore=f.originalGroupAudience==='PUBLIC'||f.groupPreviousAudience==='PUBLIC';
+    const changed=publicBefore&&(f.postDeleted||String(f.groupPhotoAudience).toUpperCase()!=='PUBLIC');
+    return [
+      {id:'place',name:'時間 × 地點',hint:live?'第一張標了目前位置，選擇立即發布。':'第一張沒有同時公開即時位置與時間。',
+       answers:['比較容易猜到人現在在哪裡','少了一條即時線索，背景仍可能露出位置'],correct:live?0:1},
+      {id:'copy',name:'合照 × 觀眾',hint:changed?'合照原本公開，後來已經調整。':publicBefore?'合照曾經公開。':'這張合照沒有公開給所有人。',
+       answers:changed?['撤下後，舊截圖也會一起消失','原本看過的人可能保留副本']:['能看的人可能另存，分享前先問','只要事後刪除，就不用先問'],correct:changed?1:0},
+      {id:'scene',name:'背景 × 身分',hint:'第二張的分享範圍是「'+scope+'」。攤位後面也拍到了別人。',
+       answers:['只要主角同意，就能代替路人決定','放大看背景，辨認得出的人也要考慮'],correct:1}
+    ].filter(c=>!this.flow.links?.includes(c.id));
+  }
+  openLinks(){
+    if(this.linkPaused||this.field.storm||!this.linkCards().length)return;
+    this.release();this.linkPaused=true;
+    this.view.chooseLink(this.linkCards(),id=>{
+      this.linkPaused=false;this.release();
+      if(id)this.breakLink(id);
+    });
+  }
+  breakLink(id){
+    if(this.phase!=='DODGE'||!this.linkCards().some(c=>c.id===id))return;
+    this.flow.links=[...(this.flow.links??[]),id];this.view.linkCount?.(this.linkCards().length,false);
+    const f=this.field;
+    f.time=Math.min(f.duration,f.time+[0,18,24,18][this.flow.round]);
+    f.network=[];f.objects=[];
+    this.view.showReaction?.(['拆掉一條推論，資料場縮短了。原本的照片仍在。'],'link');
+    this.persistBoundary();
+  }
+  interactNode(){if(this.phase!=='DODGE'||this.narrativePaused||this.linkPaused||!this.field.interact())return false;
+    this.field.time=Math.max(this.field.time,[0,27,45,60][this.field.resolvedNodes.length]);this.flow.profileStability=this.field.profileStability;this.view.showReaction?.(['連結鬆開了。資訊仍然存在。'],'node_break');this.persistBoundary();this.view.render(this.field);this.trace('NODE_BROKEN',{node:this.field.resolvedNodes.length});return true;}
   persistBoundary(){if(this.phase==='DODGE'&&this.field)this.flow.progress=this.field.checkpoint();this.state.set('activeFlow.nullBoss',{...this.flow,phase:'PLAYER'});this.saveManager.save();}
   emitReaction(event,context={}){
     if(!this.flow?.plan)return false;this.flow.narrative??=createNullBossNarrativeState();
@@ -89,15 +127,15 @@ export class NullBossManager {
     if(this.flow.round===3&&this.field.storm)this.emitReaction('pre_resolution');
   }
   startDodge(){
-    if(this.phase!=='PLAYER'||this.narrativePaused)return;this.phase='DODGE';this.flow.phase='DODGE';this.field=new NullBossField(this.flow.round,{...this.flow.plan,profileStability:this.flow.profileStability},this.flow.progress);this.view.phase('DODGE',this.flow.round,this.field);this.trace(`ROUND_${this.flow.round}_START`);this.stormTraced=this.field.storm;
+    if(this.phase!=='PLAYER'||this.narrativePaused)return;this.phase='DODGE';this.flow.phase='DODGE';this.field=new NullBossField(this.flow.round,{...this.flow.plan,profileStability:this.flow.profileStability},this.flow.progress);this.view.phase('DODGE',this.flow.round,this.field);this.trace(`ROUND_${this.flow.round}_START`);this.stormTraced=this.field.storm;this.view.linkCount?.(this.linkCards().length,this.field.storm);
     // Save the stable PLAYER boundary. Moving objects and held inputs are never serialized.
     this.state.set('activeFlow.nullBoss',{...this.flow,phase:'PLAYER'});this.saveManager.save();this.lastTime=null;this.lastPersistAt=0;const tick=now=>{
       this.diagnostics?.frame('callback',now);
       if(this.phase!=='DODGE')return;
-      if(this.narrativePaused){this.frame=requestAnimationFrame(tick);this.diagnostics?.queued();return;}
+      if(this.linkPaused||this.narrativePaused){this.frame=requestAnimationFrame(tick);this.diagnostics?.queued();return;}
       const dt=this.lastTime===null||document.hidden?0:Math.min(.04,(now-this.lastTime)/1000);this.lastTime=now;
       let x=0,y=0;for(const key of this.keys){const d=DIRECTIONS[key];x+=d[0];y+=d[1];}for(const d of this.pointers.values()){x+=d[0];y+=d[1];}
-      const done=this.field.step(dt,Math.sign(x),Math.sign(y));this.diagnostics?.frame('step',now,done);this.flow.profileStability=this.field.profileStability;if(this.field.storm&&!this.stormTraced){this.stormTraced=true;this.trace('DATA_STORM_START');this.view.showReaction?.(['連結暫時鬆開，資訊仍在流動。穿過最後一波資料風暴。'],'data_storm');}this.processFieldNarrative();this.view.render(this.field);if(now-this.lastPersistAt>500){this.lastPersistAt=now;this.persistBoundary();}
+      const done=this.field.step(dt,Math.sign(x),Math.sign(y));this.diagnostics?.frame('step',now,done);if(this.field.storm)this.view.linkCount?.(0,true);this.flow.profileStability=this.field.profileStability;if(this.field.storm&&!this.stormTraced){this.stormTraced=true;this.trace('DATA_STORM_START');this.view.showReaction?.(['連結暫時鬆開，資訊仍在流動。穿過最後一波資料風暴。'],'data_storm');}this.processFieldNarrative();this.view.render(this.field);if(now-this.lastPersistAt>500){this.lastPersistAt=now;this.persistBoundary();}
       if(done){this.lastContacts=this.field.contactsThisPhase;this.flow.profileStability=this.field.profileStability;this.trace(`ROUND_${this.flow.round}_END`);if(this.flow.round<3){this.flow.round++;this.flow.progress=null;this.setPhase('PLAYER');if(!this.presentNarrative(`round${this.flow.round}_start`,'startDodge'))this.assertInteractiveState('round2Transition');}else{this.trace('DATA_STORM_END');this.emitReaction('pre_resolution');this.beginCollapse();}return;}
       this.frame=requestAnimationFrame(tick);this.diagnostics?.queued();
     };this.frame=requestAnimationFrame(tick);this.diagnostics?.queued();this.assertInteractiveState('startDodge');

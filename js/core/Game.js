@@ -373,7 +373,7 @@ export class Game {
       this.state.set('flags.ch2Act2BridgeComplete',true);
       this.questManager.advance('ch2_explore_event','act2_activity_area');
       this.prepareAct2CharacterMovement();
-      questMessage='主線任務已更新：前往活動區。';
+      questMessage='到會場右上方的活動拍照區找 MIO。';
     }
     if(dialogue?.id==='ch2_act2_activity_arrival'){
       this.state.set('flags.ch2Act2ActivityReached',true);
@@ -406,7 +406,7 @@ export class Game {
       this.state.set('flags.ch2Act3ExplorationActive',true);
       this.state.set('flags.ch2Act3ExplorationSteps',0);
       this.questManager.advance('ch2_explore_event','act2_reflection_complete');
-      questMessage='主線任務已更新：繼續逛逛活動。';
+      questMessage='往左上方的團體照區走，留意舞台廣播。';
     }
     if(dialogue?.id==='ch2_act3_announcement'){
       this.state.set('flags.ch2Act3AnnouncementReady',false);
@@ -963,6 +963,12 @@ export class Game {
     const returnContext={mode:'EXPLORATION',sceneId:this.mapManager.scene.id,position:{...this.mapManager.position},facing:this.state.get('exploration.facing'),sourceId:encounterContext.roamingEnemyId??enemyId,roamingEnemyId:encounterContext.roamingEnemyId??null};
     const context={kind:'exploration',returnContext,enemyId};
     if(enemyId==='album'){
+      if(!this.state.get('flags.albumRested')){
+        const hp=this.state.get('player.hp');
+        this.state.set('player.hp',Math.min(this.state.get('player.maxHp'),hp+30));
+        this.state.set('flags.albumRested',true);
+        this.state.set('flags.albumRestGain',this.state.get('player.hp')-hp);
+      }else this.state.set('flags.albumRestGain',0);
       const dialogueId=this.state.get('flags.albumPhase2Complete')?'ch1_album_phase3_pre_battle':this.state.get('flags.albumPhase1Complete')?'ch1_album_phase2_pre_battle':'ch1_album_pre_battle';
       this.dialogueManager.start(dialogueId,this.mapManager.scene.displayName,{kind:'boss_event',overlay:true,returnContext});
       return;
@@ -1159,7 +1165,7 @@ export class Game {
   }
 
   openEventBoard(){
-    this.showEnvironmentCloseup({kicker:'社區活動區',title:'活動公布欄',image:'assets/images/ch2/environment/ch2_event_board_bg.png',alt:'社區活動公布欄近景，完整展示活動海報、會場地圖與活動照片。',content:'<p>公布欄整理了今天的活動資訊。</p><ul><li>主舞台：活動表演與成果發表</li><li>拍照區：會場前方偏左的花園入口</li><li>集合點：中央廣場的指標附近</li><li>活動攤位與休息區：沿主要步道分布</li></ul><p>旁邊也貼著活動地圖與幾張現場照片。</p>',actions:[{action:'close',label:'返回會場'}]});
+    this.showEnvironmentCloseup({kicker:'社區活動區',title:'活動公布欄',image:'assets/images/ch2/environment/ch2_event_board_bg.png',alt:'社區活動公布欄近景，完整展示活動海報、會場地圖與活動照片。',content:'<p>公布欄整理了今天的活動資訊。</p><ul><li>主舞台：活動表演與成果發表</li><li>一般拍照區：左側花園入口</li><li>活動拍照區：右上方攤位</li><li>團體照區：左上方舞台旁</li><li>集合點：中央廣場的指標附近</li><li>活動攤位與休息區：沿主要步道分布</li></ul><p>旁邊也貼著活動地圖與幾張現場照片。</p>',actions:[{action:'close',label:'返回會場'}]});
   }
 
   openRewardBooth(){
@@ -1252,14 +1258,18 @@ export class Game {
     if(!this.state.get('flags.ch2PostPhotoFreeExplore')||this.state.get('flags.ch2Act1ConsequenceResolved')||this.state.get('flags.ch2EchoReactionAvailable')||this.state.get('flags.ch2EchoReactionSeen'))return;
     const steps=(this.state.get('flags.ch2PostPhotoExplorationSteps')??0)+1;
     this.state.set('flags.ch2PostPhotoExplorationSteps',steps);
-    if(steps>=12)this.makeCh2EchoReactionAvailable('exploration');
+    const {x,y}=this.mapManager.position;
+    const near=Math.abs(x-9)+Math.abs(y-13)<=2;
+    if(near||steps>=5)this.makeCh2EchoReactionAvailable(near?'reward-landmark':'exploration');
   }
 
   recordCh2Act3ExplorationStep(){
     if(!this.state.get('flags.ch2Act3ExplorationActive')||this.state.get('flags.ch2Act3AnnouncementComplete'))return;
     const steps=(this.state.get('flags.ch2Act3ExplorationSteps')??0)+1;
     this.state.set('flags.ch2Act3ExplorationSteps',steps);
-    if(steps<10)return;
+    const {x,y}=this.mapManager.position;
+    const landmark=this.mapManager.scene.entities.some(e=>['ch2_stage','ch2_public_screen','ch2_rin','ch2_group_photo_area','ch2_consent_foreshadow'].includes(e.id)&&Math.abs(e.position.x-x)+Math.abs(e.position.y-y)<=2);
+    if(!landmark&&steps<4)return;
     this.state.set('flags.ch2Act3AnnouncementReady',true);
     this.saveManager.save();
     this.flushCh2Act3Announcement();
@@ -1371,6 +1381,10 @@ export class Game {
   }
 
   resumeFromState(){
+    if(this.state.get('flags.ch1Complete')&&this.state.get('quests.ch1_album_path.status')==='active'){
+      this.state.set('quests.ch1_album_path.status','completed');
+      this.saveManager.save();
+    }
     if(this.state.get('flags.ch2Complete')&&this.state.get('activeFlow.ch3'))return this.chapterThree.resume();
     if(this.state.get('flags.ch2Complete')){this.showCh2Complete();return;}
     // Post-Boss flows outrank the persistent "entered data world" fallback.

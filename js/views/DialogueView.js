@@ -50,6 +50,16 @@ export class DialogueView {
   }
 
   renderLine(line, character) {
+    this.scene.querySelector('.audience-change')?.remove();
+    if(line.audience){
+      const cards=document.createElement('div');cards.className='audience-change';
+      for(const [i,t] of line.audience.entries()){
+        const card=document.createElement('strong');
+        card.textContent=(i?'現在　':'原本　')+t+(t==='公開'?' · 路人也看得到':t==='朋友'?' · 限好友':'');
+        cards.append(card);
+      }
+      this.textElement.before(cards);
+    }
     this.nameElement.textContent = character.displayName;
     clearInterval(this.typeTimer);
     this.textElement.textContent = '';

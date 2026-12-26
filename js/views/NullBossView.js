@@ -22,17 +22,47 @@ export class NullBossView {
       <div class="null-battle-stage"><section class="null-boss-header" aria-label="Boss 狀態"><div class="null-boss-identity"><p>FINAL BOSS</p><h1>資料輪廓</h1></div><div class="null-boss-visual"><svg class="null-profile-network" viewBox="0 0 300 360" aria-hidden="true"></svg><img class="null-boss-presence-art" src="assets/characters/null/NULL-DATA-SELF-FINAL.png" alt="不完整的資料輪廓" decoding="async"></div><div class="null-profile-status"><p class="null-boss-stability">輪廓穩定度</p><meter class="null-stability-meter" min="0" max="150" value="80" aria-label="輪廓穩定度"></meter><small>資訊與連結形成的完整程度</small></div></section>
       <section class="null-field-area" aria-label="DATA FIELD"><div class="null-field-heading"><strong>DATA FIELD</strong><span class="null-turn-label" role="status"></span><span class="null-boss-phase"></span></div><div class="null-field-slot"><div class="null-data-field" role="img" aria-label="資料場：移動光點，穿過流動的資訊"><svg class="null-data-network" viewBox="0 0 640 300" preserveAspectRatio="none"></svg><div class="null-connection-objective"></div><div class="null-data-traces"></div><div class="null-data-objects"></div><span class="null-player-node" aria-label="PLAYER 光點"></span><span class="null-contact-light" aria-hidden="true"></span></div></div><div class="null-field-guide"><p class="null-node-hint" role="status"></p><div class="null-semantic-key"><span>━ 已明示</span><span>┄ 可能連結</span><span>· · 尚未確定</span></div></div></section></div>
       <section class="null-boss-copy" aria-label="戰鬥對話與回饋"><span class="null-dialogue-label">資料回聲</span><p class="null-boss-response" aria-live="polite"></p><span class="null-message-page"></span></section>
-      <footer class="null-boss-footer"><section class="null-player-status" aria-label="PLAYER 狀態"><strong><i></i> PLAYER</strong><span class="null-current-emotion"></span><div class="null-emotion-triangle" aria-label="情緒三角：衝動、克制、覺察"><span data-emotion="IMPULSE">衝動</span><span data-emotion="RESTRAINT">克制</span><span data-emotion="AWARENESS">覺察</span></div></section><section class="null-player-actions" aria-label="玩家行動"><span class="null-action-label">玩家行動</span><div><button class="null-boss-interact" type="button" hidden>中斷連結（E）</button><button class="null-boss-continue" type="button">繼續</button></div><p class="null-boss-instructions"></p></section><div class="null-boss-directions" role="group" aria-label="資料場方向控制"></div></footer>`;
+      <footer class="null-boss-footer"><section class="null-player-status" aria-label="PLAYER 狀態"><strong><i></i> PLAYER</strong><span class="null-current-emotion"></span><div class="null-emotion-triangle" aria-label="情緒三角：衝動、克制、覺察"><span data-emotion="IMPULSE">衝動</span><span data-emotion="RESTRAINT">克制</span><span data-emotion="AWARENESS">覺察</span></div></section><section class="null-player-actions" aria-label="玩家行動"><span class="null-action-label">玩家行動</span><div><button class="null-boss-interact" type="button" hidden>中斷連結（E）</button><button class="null-link" type="button" hidden>拆線 Q</button><button class="null-boss-continue" type="button">繼續</button></div><p class="null-boss-instructions"></p></section><div class="null-boss-directions" role="group" aria-label="資料場方向控制"></div></footer>`;
     const directions=[['左上',-1,-1,'↖'],['上',0,-1,'↑'],['右上',1,-1,'↗'],['左',-1,0,'←'],['右',1,0,'→'],['左下',-1,1,'↙'],['下',0,1,'↓'],['右下',1,1,'↘']];
     const controls=this.screen.querySelector('.null-boss-directions');
     for(const [name,x,y,arrow]of directions){const button=document.createElement('button');button.type='button';button.textContent=arrow;button.dataset.dx=x;button.dataset.dy=y;button.setAttribute('aria-label',`光點向${name}`);controls.append(button);}
-    root.append(this.screen);this.interact=this.screen.querySelector('.null-boss-interact');this.objective=this.screen.querySelector('.null-connection-objective');this.field=this.screen.querySelector('.null-data-field');this.node=this.screen.querySelector('.null-player-node');this.objects=this.screen.querySelector('.null-data-objects');this.network=this.screen.querySelector('.null-data-network');this.traces=this.screen.querySelector('.null-data-traces');this.action=this.screen.querySelector('.null-boss-continue');
+    root.append(this.screen);this.interact=this.screen.querySelector('.null-boss-interact');this.objective=this.screen.querySelector('.null-connection-objective');this.field=this.screen.querySelector('.null-data-field');this.node=this.screen.querySelector('.null-player-node');this.objects=this.screen.querySelector('.null-data-objects');this.network=this.screen.querySelector('.null-data-network');this.traces=this.screen.querySelector('.null-data-traces');this.action=this.screen.querySelector('.null-boss-continue');this.link=this.screen.querySelector('.null-link');
+  }
+  linkCount(n,storm){
+    const label=storm?'穿越風暴':n?'拆線 Q · '+n:'線索已拆解';
+    if(this.link.textContent!==label)this.link.textContent=label;
+    this.link.disabled=!n||storm;
+  }
+  chooseLink(cards,finish){
+    const panel=document.createElement('dialog');
+    panel.className='link-lab';panel.setAttribute('aria-label','資料連結');
+    const button=(label,fn)=>{
+      const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;panel.append(b);
+    };
+    function show(card){
+      panel.replaceChildren();
+      const h=document.createElement('h2'),p=document.createElement('p');
+      h.textContent=card?.name??'先拆哪一條連結？';
+      p.textContent=card?.hint??'資料場已暫停。選一條線索，判斷它能說明什麼。拆對會清空障礙、縮短本階段。';
+      p.setAttribute('role','status');panel.append(h,p);
+      if(card){
+        card.answers.forEach((label,i)=>button(label,()=>{
+          if(i===card.correct)panel.close(card.id);
+          else p.textContent=card.hint+'　再想想，誰能看到？這條線索足以確定嗎？';
+        }));
+        button('換一條線索',()=>show());
+      }else cards.forEach(c=>button(c.name,()=>show(c)));
+      button('回資料場',()=>panel.close(''));
+      if(panel.open)panel.querySelector('button').focus();
+    }
+    panel.onclose=()=>{panel.remove();finish(panel.returnValue)};
+    show();this.screen.append(panel);panel.showModal();
   }
   open(background){this.screen.style.setProperty('--null-world',`url("${new URL(background,document.baseURI).href}")`);this.screen.hidden=false;}
   phase(phase,round,model=null){
     this.narrativeQueue=[];this.reactionQueue=[];this.messageUntil=0;this.profileKey=null;
     this.screen.dataset.phase=phase;this.screen.dataset.round=round;this.screen.classList.remove('is-collapsed','is-collapsing');this.network.classList.remove('is-collapsing');this.interact.hidden=phase!=='DODGE'||round!==3;this.screen.querySelector('.null-boss-phase').textContent=phase==='DODGE'?'資料流動中':phase==='COMPLETE'?'片刻安靜':`第 ${round} 段`;
-    this.screen.querySelector('.null-boss-response').textContent=phase==='COMPLETE'?'光點慢慢停了下來。那個輪廓仍在前方。':phase==='DODGE'?'沿著間隙移動。':round===1?'資訊在輪廓周圍流動，間隙時而出現。':'流動的方向，開始有些不同。';
+    this.screen.querySelector('.null-boss-response').textContent=phase==='COMPLETE'?'光點慢慢停了下來。那個輪廓仍在前方。':phase==='DODGE'?'避開碎片，按「拆線」判讀線索可加快進度。':round===1?'資訊在輪廓周圍流動，間隙時而出現。':'流動的方向，開始有些不同。';
     this.screen.querySelector('.null-boss-instructions').textContent=this.root.dataset.touchCapable==='true'?'按住方向按鈕移動，也可以使用斜向按鈕。':'方向鍵或 WASD 移動；同時按兩個方向可斜向移動。';
     this.action.hidden=phase==='DODGE'||phase==='COLLAPSE';this.action.textContent=phase==='COMPLETE'?'回到資料世界':'繼續';this.screen.classList.remove('is-narrative-paused');
     this.screen.querySelectorAll('.null-boss-directions button').forEach(b=>b.disabled=phase!=='DODGE');
@@ -47,7 +77,7 @@ export class NullBossView {
     this.screen.querySelector('.null-turn-label').textContent=phase==='DODGE'?'DATA FIELD / BOSS TURN':phase==='PLAYER'?'PLAYER TURN':'連結鬆開';
     this.screen.querySelector('.null-action-label').textContent=phase==='DODGE'?'移動避讓 · 等待下一次行動':phase==='PLAYER'?'玩家行動 · 準備好後繼續':'玩家行動';
     this.action.disabled=phase==='DODGE'||phase==='COLLAPSE';
-    if(phase==='DODGE'){this.action.hidden=false;this.action.textContent='資料流動中';}
+    this.link.hidden=phase!=='DODGE';
     this.screen.querySelectorAll('[data-stage]').forEach(el=>{
       const round=Number(this.screen.dataset.round),stage=Number(el.dataset.stage);
       el.classList.toggle('is-current',round===stage);el.classList.toggle('is-complete',stage<round);
@@ -119,7 +149,7 @@ export class NullBossView {
     this.screen.querySelector('.null-boss-phase').textContent='連結正在鬆開';
     this.screen.querySelector('.null-boss-response').textContent='連結……斷開了。';
     this.screen.querySelector('.null-boss-instructions').textContent='資訊碎片仍留在資料世界。';
-    this.action.hidden=true;this.interact.hidden=true;this.objective.replaceChildren();
+    this.link.hidden=true;this.action.hidden=true;this.interact.hidden=true;this.objective.replaceChildren();
     this.screen.querySelectorAll('.null-boss-directions button').forEach(button=>{button.disabled=true;});
     this.screen.querySelector('.null-boss-stability').textContent=`輪廓穩定度　0／${model?.profileMaxStability??0}`;
     this.screen.querySelector('.null-stability-meter').value=0;

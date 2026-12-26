@@ -21,6 +21,7 @@ export class QuestManager {
     const definition=this.definition(id);if(!definition)throw new Error(`找不到任務：${id}`);
     const stage=definition.stages?.find((item)=>item.id===stageId);if(!stage)throw new Error(`找不到任務階段：${stageId}`);
     const current=this.gameState.get(`quests.${id}`)??this.start(id);
+    if(current.status==="completed")return current;
     const completed=[...new Set([...(current.completedStages??[]),stageId])];
     const state={...current,status:'active',stageId,completedStages:completed};this.gameState.set(`quests.${id}`,state);this.saveManager.save();return state;
   }
@@ -33,6 +34,7 @@ export class QuestManager {
       this.gameState.set(`partners.met.${characterId}`,true);
       message=`認識夥伴：${PARTNER_NAMES[characterId]}`;
     }
+    if(this.gameState.get('quests.ch1_album_path.status')==='completed'){this.saveManager.save();return message;}
     if(characterId==='photo_keeper'){this.start('ch1_album_path');this.advance('ch1_album_path','meet_photo_keeper');message='任務已更新：尋找照片留下的隱私線索。';}
     const mainAllies=['kai','mio'];
     if(mainAllies.includes(characterId)&&mainAllies.every((id)=>this.gameState.get(`flags.talkedTo.${id}`))){this.start('ch1_album_path');this.advance('ch1_album_path','meet_album_allies');message='任務已更新：你已聽過兩種不同的分享觀點。';}

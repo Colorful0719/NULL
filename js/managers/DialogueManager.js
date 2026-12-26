@@ -9,6 +9,10 @@ export class DialogueManager {
     if (!this.dialogue) throw new Error(`找不到對話：${dialogueId}`);
     const prelude=(this.dialogue.conditionalPreludes??[]).find((item)=>this.choiceManager.gameState.get(`flags.${item.flag}`)===item.equals)?.lines??[];
     this.lines=[...prelude,...this.dialogue.lines];
+    if(dialogueId==='ch1_album_pre_battle'){
+      const gain=this.choiceManager.gameState.get('flags.albumRestGain');
+      this.lines.unshift({speakerId:'player',expression:'thinking',text:(gain?'稍微休息了一下，恢復 '+gain+' 點生命。':'')+'先觀察 ALBUM 在意什麼，再試著溝通，能降低牠的抗拒度。'});
+    }
     if(dialogueId==='ch3_intro'){
       const f=this.choiceManager.gameState.get('flags');
       const memory=f.postDeleted?'昨天我刪掉了合照。':f.consentConflictUnresolved?'昨天我保留了合照，RIN 還有點在意。':f.groupPhotoRepairChoice==='change_audience'?'昨天我改過合照的分享範圍。':'昨天我和大家談過誰能看合照。';
@@ -21,6 +25,7 @@ export class DialogueManager {
     if(dialogueId==='ch2_landmark_public_screen'){
       const f=this.choiceManager.gameState.get('flags');
       if(f.ch2GroupPhotoPostCompleted){
+        if(f.groupPhotoExposed&&!f.postDeleted)this.dialogue={...this.dialogue,environmentImage:'assets/images/ch2/echo/ch2_group_photo_01.png',environmentAlt:'活動公共螢幕正在展示公開的團體照'};
         const text=f.groupPhotoExposed&&!f.postDeleted?'公共螢幕正在播放我們的合照。經過的人都看得到。':f.originalGroupAudience==='PUBLIC'?'合照已經從公共螢幕撤下。先前有人存下來嗎？':'公共螢幕只有活動公告，沒有我們的合照。';
         this.lines=[{speakerId:'player',expression:'thinking',text}];
       }
@@ -38,7 +43,7 @@ export class DialogueManager {
         ch2_act3_consent_conflict:before+' → '+now+'。仍待處理。'+(!asked?'還沒問過大家是否同意上傳。':'RIN 不同意公開，請縮小範圍或刪除。'),
         ch2_act3_repair_changed:before+' → '+now+'。現在的分享範圍符合約定。'
       };
-      if(messages[dialogueId])this.lines.unshift({speakerId:'player',expression:'thinking',text:messages[dialogueId]});
+      if(messages[dialogueId])this.lines.unshift({speakerId:'player',expression:'thinking',text:messages[dialogueId],audience:dialogueId==='ch2_act3_repair_changed'?[before,now]:null});
     }
     this.lineIndex = -1; this.complete = false;this.context=context;this.selectedChoice=null;
     this.onStart?.(context,this.dialogue);

@@ -352,15 +352,15 @@
       "id":"ch2_photo01_post_dialogue","label":"第二章 · 拍照之後","sceneId":"ch2_community_event",
       "participants":[{"characterId":"mio","position":"left","expression":"happy"},{"characterId":"player","position":"right","expression":"neutral"}],
       "lines":[{"speakerId":"mio","expression":"happy","text":"這張拍得不錯耶。"},{"speakerId":"player","expression":"thinking","text":"妳剛剛不是還叫我拍好看一點。"},{"speakerId":"mio","expression":"happy","text":"所以有拍好看啊。"},{"speakerId":"player","expression":"neutral","text":"好啦。"},{"speakerId":"mio","expression":"happy","text":"走吧，再去看看其他地方。"}],
-      "choices":[],"endText":"繼續逛逛活動會場。"
+      "choices":[],"endText":"往右到獎勵攤位附近看看，留意 ECHO 通知。"
     },
     {
       "id":"ch2_landmark_event_board","label":"活動公布欄","sceneId":"ch2_community_event","participants":[{"characterId":"player","position":"right","expression":"neutral"}],
-      "lines":[{"speakerId":"player","expression":"neutral","text":"公布欄列著今天的活動時間、舞台節目和各區開放時段。"},{"speakerId":"player","expression":"thinking","text":"拍照區和休息區也有標示。"}],"choices":[],"endText":"你記下了活動資訊。"
+      "lines":[{"speakerId":"player","expression":"neutral","text":"公布欄列著今天的活動時間、舞台節目和各區開放時段。"},{"speakerId":"player","expression":"thinking","text":"左側是一般拍照區，右上是活動拍照區，左上是團體照區。"}],"choices":[],"endText":"你記下了活動資訊。"
     },
     {
       "id":"ch2_landmark_event_map","label":"會場地圖","sceneId":"ch2_community_event","participants":[{"characterId":"player","position":"right","expression":"neutral"}],
-      "lines":[{"speakerId":"player","expression":"neutral","text":"地圖標出了舞台、拍照區、集合點、活動攤位和休息區。"},{"speakerId":"player","expression":"thinking","text":"集合點就在入口前方的中央步道。"}],"choices":[],"endText":"你記住了集合點的位置。"
+      "lines":[{"speakerId":"player","expression":"neutral","text":"地圖標出了一般拍照區、活動拍照區、團體照區和集合點。"},{"speakerId":"player","expression":"thinking","text":"集合點就在入口前方的中央步道。"}],"choices":[],"endText":"你記住了集合點的位置。"
     },
     {
       "id":"ch2_landmark_meeting_point","label":"集合點","sceneId":"ch2_community_event","participants":[{"characterId":"player","position":"right","expression":"neutral"}],

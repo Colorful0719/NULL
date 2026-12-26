@@ -79,7 +79,8 @@ export class MapView {
     this.exits.replaceChildren(...buttons);
   }
   isEntityVisible(entity){const interaction=entity.interaction??{};const all=(interaction.visibleWhenAllFlags??[]).every((flag)=>this.gameState?.get(`flags.${flag}`));return all&&(!interaction.hiddenUntilFlag||this.gameState?.get(`flags.${interaction.hiddenUntilFlag}`))&&(!interaction.hiddenWhenFlag||!this.gameState?.get(`flags.${interaction.hiddenWhenFlag}`));}
-  visibleEntityKey(scene=this.scene){return(scene?.entities??[]).filter((entity)=>this.isEntityVisible(entity)).map((entity)=>entity.id).join('|');}
+  showPublicPhoto(){return this.gameState?.get('flags.groupPhotoExposed')&&!this.gameState?.get('flags.postDeleted');}
+  visibleEntityKey(scene=this.scene){return (scene?.id==='ch2_community_event'&&this.showPublicPhoto()?'photo:':'')+(scene?.entities??[]).filter((entity)=>this.isEntityVisible(entity)).map((entity)=>entity.id).join('|');}
   refreshEntityVisibility(scene=this.scene){
     if(!scene||this.visibleEntityKey(scene)===this.entityVisibilityKey)return false;
     this.entityLayer?.querySelectorAll(':scope > .map-entity').forEach((node)=>node.remove());
@@ -125,6 +126,10 @@ export class MapView {
         sprite.classList.add('map-entity--image');
         sprite.style.backgroundImage=`url("${entity.image}")`;
       }else if(!entity.presentationClass)sprite.textContent = label;
+      if(entity.id==='ch2_public_screen'&&this.showPublicPhoto()){
+        const preview=document.createElement('img');preview.className='event-public-photo';
+        preview.src='assets/images/ch2/echo/ch2_group_photo_01.png';preview.alt='公開放映團體照';sprite.append(preview);
+      }
       const friendlyCharacters=['parent','kai','rin','mio','photo_kid','photo_keeper'];
       if(entity.type==='npc'&&friendlyCharacters.includes(entity.characterId)){
         const nameTag=document.createElement('span');nameTag.className='map-friendly-label';nameTag.textContent=label;sprite.append(nameTag);
