@@ -36,28 +36,28 @@
       <h1 id="game-title"><span class="null-word">NULL</span><small>被看見的我們</small></h1>
       <p class="tagline">當每一張照片都留下痕跡，你想讓誰看見？</p>
       <nav class="main-menu" aria-label="主選單">
-        <button type="button" data-action="start">開始遊戲</button>
+        <button type="button" data-action="start" disabled>開始遊戲</button>
         <button type="button" data-action="continue" disabled aria-describedby="save-status">繼續遊戲</button>
-        <button type="button" data-action="settings">設定與存檔</button>
+        <button type="button" data-action="settings" disabled>設定與存檔</button>
       </nav>
       <p id="save-status" class="status-text" role="status">尚未建立存檔</p>
-      <p id="data-status" class="data-status">正在載入資料層…</p>
+      <p id="data-status" class="data-status">正在載入遊戲資料…</p><button id="retry-load" type="button" hidden>重新載入</button>
       <section id="development-error" class="development-error" role="alert" hidden>
         <h2>開發資料錯誤</h2>
         <p data-error-message></p>
         <p>請檢查對應的 data JSON 檔案與必要欄位。</p>
       </section>
-      <section id="save-tools" class="save-tools" aria-label="存檔工具" hidden>
+      <section id="save-tools" class="save-tools" aria-label="存檔工具" hidden><p id="play-times"></p>
         <h2>存檔工具</h2>
         <div>
           <button type="button" data-action="save">儲存進度</button>
-          <button type="button" data-action="load" data-requires-save>讀取進度</button>
+          <button type="button" data-action="load" disabled data-requires-save>讀取進度</button>
           <button type="button" data-action="reset" data-requires-save>重設存檔</button><button type="button" data-action="restore" hidden>還原上次備份</button><button type="button" data-action="erase-learning">清除本機四章進度與備份</button>
         </div>
         <p>沿著照片留下的線索，找回被忽略的界線。</p>
         <fieldset class="feedback-settings"><legend>音訊與戰鬥回饋</legend><label><input id="audio-mute" type="checkbox"> 全部靜音</label><label><input id="bgm-mute" type="checkbox"> 背景音樂靜音</label><label><input id="sfx-mute" type="checkbox"> 音效靜音</label><label>背景音樂 <input id="bgm-volume" type="range" min="0" max="100" value="38"></label><label>音效 <input id="sfx-volume" type="range" min="0" max="100" value="18"></label><label><input id="reduced-effects" type="checkbox"> 降低特效</label></fieldset>
       </section>
-      <p class="step-label">v4.1 · 第一至第四章</p>
+      <p class="step-label">v4.2 · 第一至第四章</p>
     </section>
     <section id="dialogue-scene" class="dialogue-scene" aria-label="事件對話場景" hidden>
       <header class="scene-header"><span data-dialogue-label>事件對話</span><strong data-scene-name></strong></header>
@@ -179,7 +179,7 @@
     <section id="survey-screen" class="survey-screen" role="dialog" aria-modal="true" aria-labelledby="survey-title" hidden>
       <article class="survey-panel"><header><p>活動攤位 · 限定遊戲獎勵</p><h1 id="survey-title">虛構活動 · 遊戲體驗問卷</h1><p>請替虛構角色選擇要分享的資料。可全部略過，仍可領獎。只記錄選了哪些欄位，不傳送資料。</p></header>
         <figure class="survey-reward-showcase">
-          <img src="assets/images/ch2/reward_booth/reward_showcase.png" alt="三張遊戲獎勵卡：大量遊戲點數、稀有幻想裝備與限定角色造型；下方以抽象分享符號暗示額外獎勵欄位。">
+          <img data-reward="assets/images/ch2/reward_booth/reward_showcase.png" alt="三張遊戲獎勵卡：大量遊戲點數、稀有幻想裝備與限定角色造型；下方以抽象分享符號暗示額外獎勵欄位。">
           <figcaption><span>遊戲點數</span><span>稀有裝備</span><span class="survey-reward-featured">限定造型</span></figcaption>
         </figure>
         <form id="survey-form" novalidate autocomplete="off">
@@ -216,7 +216,8 @@
       <h1 id="ch2-complete-title">第二章完成</h1>
       <p>你看見了資訊如何被連在一起，也留下了自己的選擇。</p>
       <button type="button" id="ch3-start">進入第三章 · 資料蒐集與使用 →</button>
-      <button id="ch2-complete-menu" type="button">返回主選單</button>
+      <button type="button" id="memory-room">回憶修復室 · 自選</button><dialog id="evidence-room" style="max-width:min(90vw,32rem);background:#123340;color:white;border:2px solid #83e4dc;border-radius:16px"></dialog>
+      <button id="ch2-complete-menu" type="button">已存檔 · 回主選單，下次繼續</button>
     </section>
     <section id="chapter-summary-screen" class="chapter-summary" aria-labelledby="summary-title" hidden>
       <div class="summary-layout"><div class="summary-copy"><p id="summary-eyebrow" class="summary-eyebrow"></p><h1 id="summary-title"></h1><div id="summary-body" class="summary-body"></div></div><div id="summary-visual" class="summary-visual" aria-label="第一章回顧畫面"></div></div>

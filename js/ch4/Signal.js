@@ -12,17 +12,21 @@ export function result(c){
  return where+'仍有這份訊息。'+(c.removed?'KAI 已刪除另存的副本。':c.copied?'KAI 還留著一份副本。':'');
 }
 export function waves(c){
- const changed=c.to===2&&sent(c).includes(2);
+
  return [
  {title:'第一棒 · 誰先收到？',story:'回到最初的兩人私訊。通知是 MIO 打的，陪練請求是 RIN 回覆的。兩句各自先傳給誰？',lines:['MIO 的練習通知','RIN 的陪練請求'],ports:['班群','MIO','RIN'],target:[2,1],hint:'KAI 是後來想找的人。先看看 RIN 當時正和誰聊天。'},
  {title:'第二棒 · 分開傳遞',story:'全班在等練習時間。RIN 說：「只請 KAI 陪我練交棒。掉棒被怪的事，我只跟 MIO 說。」',lines:names,ports:['留在原對話','KAI','班群'],target:[2,1,0],hint:'同意找人陪練，也同意說出害怕的原因嗎？分開看兩句話。'},
- {title:'最後一棒 · 誰還有副本？',story:(changed?'回看班群收到心事的那一刻。':'模擬另一條路線。')+'班群收到心事，KAI 另存一份。RIN 現在希望兩份都移除，還想知道有誰看過。',lines:['班群原貼文','KAI 裝置的副本','別人是否已讀'],ports:['請 KAI 刪除','無法保證沒看過','向群組收回'],target:[2,0,1],hint:'看清楚每一份在哪裡。收回不能抹掉別人已經看過的內容。'}
+ {title:'最後一棒 · 大隊接力',story:'哨音響了！跑到黃色交棒區，把棒子交給下一棒 RIN。'+(c.copied&&!c.removed?' KAI 還有副本，可先請他刪除。':'')+(exposed(c)&&!c.withdrawn?' 原訊息仍在，可先收回。':''),lines:['接力棒'],ports:['MIO','RIN','KAI'],target:[1],hint:'看清楚隊友，RIN 在中間揮手。'}
  ];
 }
 function loadWave(c){
- const w=waves(c)[c.round];
- c.routes=w.target.map((v,i)=>(v+1+(i+c.round)%2)%3);
- c.fixed=w.lines.map(()=>false);
+ c.runner={x:0,y:2,leg:0};delete c.routes;delete c.fixed;
+}
+export function hurdle(c,x,y){
+ const leg=c.runner?.leg||0;
+ return x===3&&y===2||x===5&&y===(c.round===1?0:3)||
+   (leg===1&&x===2&&y===1)||(leg===2&&x===4&&y===4)||
+   (!c.practiced&&c.round===2&&x===6&&y===2);
 }
 export function move(c,a){
  const set=s=>{c.stage=s};
@@ -33,6 +37,8 @@ export function move(c,a){
  case 'hall':
   if(!['kai','board','rin','mio'].includes(a))return false;
   if(a==='rin'){set('compose');break}
+  if(a==='kai')c.practiced=true;
+  if(a==='board')c.laneMap=true;
   if(a==='mio'&&!c.asked.includes('mio'))c.asked.push('mio');
   set(a);break;
  case 'kai':case 'board':case 'mio':if(a!=='back')return false;set('hall');break;
@@ -65,16 +71,27 @@ export function move(c,a){
   if(a!=='boss')return false;
   set('switch');loadWave(c);break;
  case 'switch':{
-  const w=waves(c)[c.round];
-  if(pick('wire')&&+a.at(-1)<w.lines.length){
-   const i=+a.at(-1);if(c.fixed[i]&&c.routes[i]===waves(c)[c.round].target[i])return false;
-   c.routes[i]=(c.routes[i]+1)%3;break;
+  if(!c.runner)loadWave(c);
+  const p=c.runner,w=waves(c)[c.round];
+  if(a==='pause'){p.paused=!p.paused;break}
+  if(p.paused)return false;
+  if(a==='retry'){Object.assign(p,{x:0,y:2});break}
+  if(a==='hint'){p.hint=true;c.notice=w.hint;break}
+  if(c.round===2&&a==='remove'&&c.copied&&!c.removed){c.removed=true;c.notice='KAI 已刪除自己的副本。';break}
+  if(c.round===2&&a==='withdraw'&&exposed(c)&&!c.withdrawn){c.withdrawn=true;c.notice='已收回。看過的人仍可能記得。';break}
+  const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[a];
+  if(d){
+    const x=p.x+d[0],y=p.y+d[1];
+    if(x<0||x>8||y<0||y>4||hurdle(c,x,y)){c.notice='換條跑道試試。';break}
+    Object.assign(p,{x,y});break;
   }
-  if(a!=='check')return false;
-  c.tries++;c.fixed=c.routes.map((x,i)=>x===w.target[i]);
-  if(!c.fixed.every(Boolean)){c.notice='亮起的線已鎖定。'+w.hint;break}
+  if(a!=='pass')return false;
+  c.tries++;
+  if(p.x!==8||p.y%2){c.notice='跑到右側有字母的黃色格，再按交棒。';break}
+  if(p.y!==2*w.target[p.leg]){c.notice='先停一下，還沒交出。'+w.hint;break}
+  if(++p.leg<w.lines.length){Object.assign(p,{x:0,y:2,hint:false});c.notice='交棒成功！換下一則訊息。';break}
   if(++c.round===3){set('quiet');break}
-  loadWave(c);c.notice='訊號穩定，下一段連線浮現了。';break;
+  loadWave(c);c.notice='交棒成功！';break;
  }
  case 'quiet':if(a!=='reflect')return false;set('reflect');break;
  default:return false;

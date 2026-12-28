@@ -7,7 +7,10 @@ const DIRECTIONS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,
 export class NullBossManager {
   constructor({root,state,saveManager,onExit}){
     Object.assign(this,{root,state,saveManager,onExit});this.view=new NullBossView(root);this.keys=new Set();this.pointers=new Map();this.phase='CLOSED';this.narrativePaused=false;this.collapseReady=false;
-    this.view.link?.addEventListener?.('click',()=>{if(this.phase==='DODGE'&&!this.narrativePaused)this.openLinks()});
+    this.view.link?.addEventListener?.('click',e=>{
+      if(e?.detail>0&&(performance.now()<this.unlockLinkAt||e.detail>1))return;
+      if(this.phase==='DODGE'&&!this.narrativePaused)this.openLinks();
+    });
     this.view.action.addEventListener('click',()=>{
       if(this.narrativePaused){if(this.view.advanceNarrative?.()){this.flow.narrative.pending.page=this.view.narrativeIndex;this.persistBoundary();return;}return this.resumeNarrative();}if(this.phase==='COMPLETE')return this.exit();this.startDodge();});
     this.view.interact.addEventListener('click',()=>this.interactNode());
@@ -127,7 +130,7 @@ export class NullBossManager {
     if(this.flow.round===3&&this.field.storm)this.emitReaction('pre_resolution');
   }
   startDodge(){
-    if(this.phase!=='PLAYER'||this.narrativePaused)return;this.phase='DODGE';this.flow.phase='DODGE';this.field=new NullBossField(this.flow.round,{...this.flow.plan,profileStability:this.flow.profileStability},this.flow.progress);this.view.phase('DODGE',this.flow.round,this.field);this.trace(`ROUND_${this.flow.round}_START`);this.stormTraced=this.field.storm;this.view.linkCount?.(this.linkCards().length,this.field.storm);
+    if(this.phase!=='PLAYER'||this.narrativePaused)return;this.unlockLinkAt=performance.now()+550;this.phase='DODGE';this.flow.phase='DODGE';this.field=new NullBossField(this.flow.round,{...this.flow.plan,profileStability:this.flow.profileStability},this.flow.progress);this.view.phase('DODGE',this.flow.round,this.field);this.trace(`ROUND_${this.flow.round}_START`);this.stormTraced=this.field.storm;this.view.linkCount?.(this.linkCards().length,this.field.storm);
     // Save the stable PLAYER boundary. Moving objects and held inputs are never serialized.
     this.state.set('activeFlow.nullBoss',{...this.flow,phase:'PLAYER'});this.saveManager.save();this.lastTime=null;this.lastPersistAt=0;const tick=now=>{
       this.diagnostics?.frame('callback',now);

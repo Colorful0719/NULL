@@ -32,33 +32,66 @@ export class SaveManager {
   constructor(gameState, storage = window.localStorage) {
     this.gameState = gameState;
     this.storage = storage;
+    this.slot=SAVE_KEY;this.expected=storage.getItem(SAVE_KEY);
+  }
+  watch(){
+    this.guarded=true;
+    window.addEventListener('storage',e=>{
+      if(e.storageArea===this.storage&&(e.key===SAVE_KEY||e.key===null))this.writable();
+    });
+  }
+  writable(){
+    if(!this.guarded)return true;
+    if(!this.conflict&&this.expected===this.storage.getItem(SAVE_KEY))return true;
+    if(!this.conflict){this.conflict=true;this.onConflict?.()}
+    return false;
+  }
+  beginTiming(root){
+    this.watch();
+    let last=performance.now(),chapter=0;
+    this.clock=()=>{
+      const now=performance.now(),delta=now-last;last=now;
+      if(chapter&&delta>0&&delta<5000)this.gameState.update('flags.playMs.c'+chapter,x=>(x||0)+Math.round(delta));
+      const f=this.gameState.get('flags');
+      chapter=document.hidden||!root.querySelector('#title-screen')?.hidden||f.ch4Complete?0:
+        this.gameState.get('activeFlow.ch4')?4:f.ch3Complete?0:this.gameState.get('activeFlow.ch3')?3:f.ch2Complete?0:
+        f.ch2Started||f.ch2OpeningStarted||f.ch2OpeningSeen?2:f.ch1Complete?0:1;
+    };
+    this.clockReset=()=>{chapter=0;last=performance.now()};
+    setInterval(this.clock,1000);
+    document.addEventListener('visibilitychange',()=>{this.clock();if(document.hidden&&this.hasSave()&&!this.conflict&&root.querySelector('#title-screen')?.hidden)this.save()});
+    window.addEventListener('pagehide',()=>{if(this.hasSave()&&root.querySelector('#title-screen')?.hidden&&!this.conflict)this.save()});
   }
 
   timestamp(){
     try{return JSON.parse(this.storage.getItem(SAVE_KEY))?.savedAt;}catch{return null;}
   }
-  backup(){
+  backup() {
+    if(!this.writable())return;
     const old=this.storage.getItem(SAVE_KEY);
     if(old)this.storage.setItem(SAVE_KEY+'.backup',old);
   }
   hasBackup(){return !!this.storage.getItem(SAVE_KEY+'.backup');}
-  restoreBackup(){
+  restoreBackup() {
+    if(!this.writable())return;
     const old=this.storage.getItem(SAVE_KEY+'.backup');
     if(!old)return;
     migrateGameState(JSON.parse(old).state);
     const current=this.storage.getItem(SAVE_KEY);
-    this.storage.setItem(SAVE_KEY,old);
+    this.storage.setItem(SAVE_KEY,old);this.expected=old;this.clockReset?.();
     if(current)this.storage.setItem(SAVE_KEY+'.backup',current);
   }
   hasSave() { return this.storage.getItem(SAVE_KEY) !== null; }
 
   save() {
-    const payload = { savedAt: new Date().toISOString(), state: this.gameState.get() };
-    this.storage.setItem(SAVE_KEY, JSON.stringify(payload));
+    if(!this.writable())return;
+    this.clock?.();const payload = { savedAt: new Date().toISOString(), state: this.gameState.get() };
+    const raw=JSON.stringify(payload);this.storage.setItem(SAVE_KEY,raw);this.expected=raw;
     return payload;
   }
 
   load() {
+    if(!this.writable())return null;this.clockReset?.();
     const raw = this.storage.getItem(SAVE_KEY);
     if (!raw) return null;
     try {
@@ -73,14 +106,16 @@ export class SaveManager {
     }
   }
 
-  eraseLearning(){
+  eraseLearning() {
+    if(!this.writable())return;
     this.storage.removeItem(SAVE_KEY+'.backup');
-    this.storage.removeItem(SAVE_KEY);
+    this.storage.removeItem(SAVE_KEY);this.expected=null;this.clockReset?.();
     this.gameState.replace(initialGameState);
   }
   reset() {
+    if(!this.writable())return;
     this.backup();
-    this.storage.removeItem(SAVE_KEY);
+    this.storage.removeItem(SAVE_KEY);this.expected=null;this.clockReset?.();
     this.gameState.replace(initialGameState);
     return this.gameState.get();
   }

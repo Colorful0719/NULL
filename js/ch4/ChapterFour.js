@@ -5,6 +5,11 @@ export class ChapterFour{
  constructor(g){
   this.g=g;this.screen=g.root.querySelector('#signal-screen');
   g.root.querySelector('#ch4-start').addEventListener('click',()=>this.start());
+  globalThis.document?.addEventListener?.('keydown',e=>{
+   if(this.screen.hidden||this.screen.dataset.stage!=='switch'||e.ctrlKey||e.altKey||e.metaKey)return;
+   const a={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',w:'up',a:'left',s:'down',d:'right',e:'pass',p:'pause'}[e.key.toLowerCase()];
+   if(a){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat||!['pass','pause'].includes(a))this.act(a)}
+  },true);
   this.screen.addEventListener('click',e=>{
    const a=e.target.closest('[data-ping]')?.dataset.ping;
    if(a)this.act(a);
@@ -12,7 +17,7 @@ export class ChapterFour{
  }
  get progress(){
   const c=this.g.state.get('activeFlow.ch4');
-  if(c?.stage==='switch')c.fixed=c.fixed.map((locked,i)=>locked&&c.routes[i]===waves(c)[c.round].target[i]);
+  if(c?.stage==='switch'&&!c.runner)c.runner={x:0,y:2,leg:0};
   return c;
  }
  save(c){this.g.state.set('activeFlow.ch4',c);this.g.saveManager.save()}
@@ -26,7 +31,7 @@ export class ChapterFour{
    s.set('quests.ch4_signal',null);s.set('exploration.mapPositions.ch4_school',null);
   }
   s.set('chapter','CH4_SIGNAL');s.set('flags.ch4Complete',false);s.set('flags.ch4ReflectionComplete',false);
-  s.set('activeFlow.reflection',null);s.set('activeFlow.ch4',begin());g.questManager.start('ch4_signal');this.resume();
+  s.set('activeFlow.reflection',null);s.set('activeFlow.ch4',{...begin(),assist:!!s.get('flags.repairedClue')});g.questManager.start('ch4_signal');this.resume();
  }
  resume(){
   const g=this.g,c=this.progress;

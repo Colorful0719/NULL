@@ -1,6 +1,6 @@
 const sceneAssetUrls = (scene) => {
   const urls = [scene?.mapArt?.baseImage, scene?.mapArt?.objectImage, scene?.mapArt?.playerSprite?.sheet];
-  for (const entity of scene?.entities ?? []) urls.push(entity.mapSprite?.sheet,entity.image,entity.interactionIcon,entity.closeupAsset);
+  for (const entity of scene?.entities ?? []) urls.push(entity.mapSprite?.sheet,entity.image,entity.interactionIcon );
   for (const enemy of scene?.roamingEnemies ?? []) urls.push(enemy.sprite);
   return [...new Set(urls.filter(Boolean))];
 };
@@ -30,6 +30,7 @@ export class MapAssetCache {
   }
 
   preloadScene(scene) {
+    if(scene?.id?.startsWith('ch2_'))return Promise.all([this.preload(scene.mapArt?.baseImage)]);
     return Promise.all(sceneAssetUrls(scene).map((url) => this.preload(url)));
   }
 
@@ -40,7 +41,12 @@ export class MapAssetCache {
       ids.add(trigger.to);
       if (trigger.destinationWhen?.to) ids.add(trigger.destinationWhen.to);
     }
-    return Promise.all([...ids].map((id) => this.preloadScene(scenes.find((candidate) => candidate.id === id))));
+    const generation=this.generation=(this.generation||0)+1;
+    if(scene.id.startsWith('ch2_')||globalThis.navigator?.connection?.saveData)return Promise.resolve([]);
+    const queue=scenes.filter(s=>ids.has(s.id)&&!s.id.startsWith('ch2_')).map(s=>s.mapArt?.baseImage).filter(Boolean);
+    const run=async()=>{for(const url of queue){if(generation!==this.generation)return;await this.preload(url)}};
+    if(globalThis.requestIdleCallback){requestIdleCallback(run);return Promise.resolve([])}
+    return run();
   }
 
   has(url) { return this.entries.has(url); }

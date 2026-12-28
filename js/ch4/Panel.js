@@ -1,4 +1,4 @@
-import {texts,names,modes,recipients,sent,exposed,result,waves} from './Signal.js';
+import {texts,names,modes,recipients,sent,exposed,result,waves,hurdle} from './Signal.js';
 const btn=(a,t,cls='')=>'<button type="button" data-ping="'+a+'" class="'+cls+'"'+(cls==='on'?' aria-pressed="true"':'')+'>'+t+'</button>';
 const next=(a,t)=>btn(a,t,'next');
 const box=(who,t)=>'<div class="sig-bubble"><b>'+who+'</b>'+t+'</div>';
@@ -6,12 +6,12 @@ const track='<svg class="relay-track" viewBox="0 0 360 88" role="img" aria-label
 const thread=(ids,source=true)=>ids.map(i=>box(source?(i===0?'MIO':'RIN'):'文字片段',texts[i])).join('');
 const select=(items,key,v)=>'<div class="sig-options">'+items.map((x,i)=>btn(key+i,x,i===v?'on':'')).join('')+'</div>';
 const responses=c=>(c.asked.includes('mio')?box('MIO','早自習、操場和水壺可以提醒全班。RIN 的話要問她。'):btn('mio','私訊問 MIO'))+(c.asked.includes('rin')?box('RIN','只跟 KAI 說想請他陪練。被怪的事情，連 KAI 也不要說。'):btn('rin','問問 RIN'));
-function wires(c,w){
- const y=i=>52+86*i;
- return '<svg class="sig-wires" viewBox="0 0 320 274" aria-hidden="true">'+c.routes.map((to,i)=>{
- const color=c.fixed[i]?'#82ffd2':['#f7c369','#86cfff','#dc95ff'][i];
- return '<path d="M36 '+y(i)+' C170 '+y(i)+' 150 '+y(to)+' 284 '+y(to)+'" fill="none" stroke="'+color+'" stroke-width="4" stroke-dasharray="'+(c.fixed[i]?'0':'8 5')+'"/><circle cx="36" cy="'+y(i)+'" r="18" fill="'+color+'"/><text x="36" y="'+(y(i)+6)+'" text-anchor="middle" fill="#0a1733">'+(i+1)+'</text>';
- }).join('')+w.ports.map((_,i)=>'<circle cx="284" cy="'+y(i)+'" r="18" fill="#16254a" stroke="#92cbfa"/><text x="284" y="'+(y(i)+6)+'" fill="white" text-anchor="middle">'+'ABC'[i]+'</text>').join('')+'</svg>';
+function field(c,w,p){
+ const runner='<svg viewBox="0 0 32 32" aria-label="持棒跑者"><circle cx="17" cy="6" r="5" fill="#ffdda9"/><path d="M14 10l7 3-4 10-8-3" fill="#1be0ec"/><path stroke="#142c56" fill="none" stroke-width="4" d="M15 21l-6 6H3m13-6 7 3 2 7M13 12l-6 1-3 5m14-5 5 5 5-6"/><path stroke="#ffec46" stroke-width="4" d="M27 14l3-10"/></svg>';
+ return '<div class="baton">'+Array.from({length:45},(_,i)=>{
+  const x=i%9,y=Math.floor(i/9),gate=x===8&&y%2===0;
+  return '<span class="'+(gate?'exchange':'')+'">'+(p.x===x&&p.y===y?runner:hurdle(c,x,y)?'🚧':gate?'ABC'[y/2]:'')+'</span>';
+ }).join('')+'</div>'+w.ports.map((v,i)=>'<div>'+'ABC'[i]+'　'+v+((p.hint||c.assist||(c.laneMap&&c.round===2))&&w.target[p.leg]===i?' ◀':'')+'</div>').join('');
 }
 export function panel(c){
  let title='',left='',body='',actions='',channel='PING　/　私人對話';
@@ -23,7 +23,7 @@ export function panel(c){
  actions=next('go','回到校園走廊');break;
  case 'kai':case 'board':case 'mio':
  title=({kai:'跑道旁的 KAI',board:'運動會布告欄',mio:'先聽 MIO 怎麼說'})[c.stage];
- left=box(({kai:'KAI',mio:'MIO',board:'五、六年級大隊接力'})[c.stage],({kai:'我明天可以早點到操場。對了，上次有人收回班群照片，我存下來的那張還在耶。',mio:'練習時間可以傳到班群。RIN 那兩句，要分開問她願不願意。',board:'明天早自習在操場集合。帶水壺、穿運動鞋，先練習交棒。'})[c.stage]);
+ left=box(({kai:'KAI',mio:'MIO',board:'五、六年級大隊接力'})[c.stage],({kai:'我明天可以早點到操場。對了，上次有人收回班群照片，我存下來的那張還在耶。來，我陪你練內側交棒，最後一棒可以走中間！',mio:'練習時間可以傳到班群。RIN 那兩句，要分開問她願不願意。',board:'明天早自習在操場集合。帶水壺、穿運動鞋，先練習交棒。記住接棒位置，最後一棒會標出隊友。'})[c.stage]);
  body='RIN 在走廊右上方等你。';actions=next('back','回走廊');break;
  case 'compose':
  title='陪 RIN 選擇傳給誰';
@@ -43,10 +43,11 @@ export function panel(c){
  body=consequence(c)+(c.unasked.length?'<p>送出前還沒問過 '+c.unasked.map(x=>x.toUpperCase()).join('、')+'。</p>':'')+(c.talked?'<p>你已和當事人談過。</p>':'');
  actions=(!c.talked?btn('talk','和兩人談談'):'')+(c.to&&!c.withdrawn?btn('withdraw','收回貼文'):'')+(c.copied&&!c.removed?btn('remove','請 KAI 刪副本'):'')+next('boss','調查異常訊號');break;
  case 'switch':{
- const w=waves(c)[c.round];title=w.title;channel='章末魔王　/　SWITCH　0'+(c.round+1)+' · 03';
- left='<b>SWITCH　訊號交換機</b>'+wires(c,w)+w.ports.map((p,i)=>'<span>'+'ABC'[i]+'　'+p+'</span>').join('');
- body=w.story+'<p>點每條線切換目的地，再測試連線。答對的線會鎖住。</p>'+w.lines.map((x,i)=>c.fixed[i]?'<p>✓ '+x+' → '+w.ports[c.routes[i]]+'</p>':btn('wire'+i,(i+1)+'　'+x+' → '+'ABC'[c.routes[i]]+' '+w.ports[c.routes[i]])).join('');
- actions=next('check','測試連線');break;
+ const w=waves(c)[c.round],p=c.runner||{x:0,y:2,leg:0};
+ title=w.title;channel='SWITCH　/　接力 '+(c.round+1)+' · 3';
+ left='<b>手中 ｜ '+w.lines[p.leg]+'</b>'+field(c,w,p);
+ body=p.paused?'暫停中，進度已保留。':w.story+'<p>方向鍵或 WASD 換道避障，到黃色格按 E 交棒。</p>';
+ actions=p.paused?next('pause','繼續跑'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass','交棒')+btn('hint','看提示')+btn('retry','重跑這一棒')+btn('pause','暫停')+(c.round===2&&c.copied&&!c.removed?btn('remove','請 KAI 刪副本'):'')+(c.round===2&&exposed(c)&&!c.withdrawn?btn('withdraw','收回訊息'):'');break;
  }
  case 'quiet':case 'complete':
  title=c.stage==='quiet'?'運動會當天 · 接力區':'第四章完成';channel='SPORTS DAY　/　大隊接力';
@@ -69,5 +70,5 @@ function consequence(c){
 }
 function finishLine(c){
  const line=exposed(c)?c.withdrawn?'謝謝你幫忙收回。下次轉傳前，我想自己決定哪一句給誰看。':sent(c).includes(2)?'我只想跟 MIO 說掉棒後的心情。現在誰還看得到，我想跟你一起確認。':'我只想請 KAI 陪練。下次麻煩你先問我，別直接貼到班群。':c.to===1&&sent(c).includes(1)&&!c.withdrawn?'KAI 陪我練了幾次。他不用知道我的心事，也能幫我。':'謝謝你讓我自己決定，那天的心情要跟誰說。';
- return track+'<p>起跑哨響。RIN 伸出手，接穩了棒子。比賽結束後，她在跑道旁等你。</p>'+box('RIN',line);
+ return track+'<p>RIN 伸出手，接穩了你交出的棒子。比賽結束後，她在跑道旁等你。</p>'+box('RIN',line);
 }

@@ -25,9 +25,10 @@ export class BattleManager {
     const photos=this.gameState.get('puzzleProgress.rin_photo_inspection.evidence')??[];
     const allies=this.gameState.get('partners.knownIds')??[];
     const trail=['好友','班群','公開'].map((v,i)=>i<(t.copies||0)?'◌'+v:v).join(' → ');
-    const slot=t.tracking??0;
+    const slot=id==='sharer'?(t.stopped?1:0):id.startsWith('phase_')?Number(id[6]):t.tracking??0;
+    const decoy={sharer:t.stopped?'再縮小一次':'只關通知',phase_1_memory:'替大家同意',phase_2_exposure:'刪掉自己的相簿',phase_3_profile:'用背景猜姓名'}[id];
     const info={
-      sharer:[t.stopped?'新轉傳已停，舊副本仍在':trail+' · 即將複製',t.stopped?'確認同意':'縮小範圍','阻止下一次複製'],
+      sharer:[t.stopped?'新轉傳已停，舊副本仍在':trail+' · 即將複製',t.stopped?'聯絡收件人刪副本':'縮小範圍',t.stopped?'處理已傳出的副本':'阻止下一次複製'],
       tracker:[['校徽 → 學校','定位 → 地點','時鐘 → 作息'][slot],['遮蔽校徽','模糊位置','遮蔽時間'][slot],'解除追蹤'],
       phase_1_memory:['同意盾 · 誰也在照片裡？','私人珍藏','保留回憶，先不公開'],
       phase_2_exposure:[t.stopped?'已停止新轉傳':trail,'縮小範圍','停止新增觀眾'],
@@ -35,16 +36,25 @@ export class BattleManager {
     }[id];
     if(!info)return {};
     const helper=id==='sharer'||id==='phase_2_exposure'?allies.includes('kai')?'KAI 暫停轉傳':'':photos.length?'RIN 辨識照片':allies.includes('mio')?'MIO 協商界線':'';
-    return {alternative:id==='tracker'&&t.ready?['模糊位置','遮蔽時間','遮蔽校徽'][slot]:'',slot,intent:info[0],counter:t.ready?info[1]:'',reason:info[2],helper:!t.assisted&&helper?helper:'',photos};
+    return {alternative:t.ready&&decoy?decoy:id==='tracker'&&t.ready?['模糊位置','遮蔽時間','遮蔽校徽'][slot]:'',slot,intent:info[0],counter:t.ready?info[1]:'',reason:info[2],helper:!t.assisted&&helper?helper:'',photos};
   }
   render() { const phaseNumber=this.battle.isBoss?this.battle.enemy.phases.findIndex((phase)=>phase.id===this.battle.bossPhase?.id)+1:0;const ordinal={1:'一',2:'二',3:'三'}[phaseNumber]??phaseNumber;const phaseLabel=this.battle.phase==='PHASE_COMPLETE'?`第${ordinal}階段完成`:LABELS[this.battle.phase];this.view.render({...this.battle,strategy:this.strategy(),hasEvidence:this.battle.isBoss&&this.hasConsentEvidence(),phaseLabel,canAct:this.battle.phase===BATTLE_PHASE.PLAYER&&!this.battle.ended}); }
   act(action) {
     if(this.battle.phase!==BATTLE_PHASE.PLAYER||this.battle.ended)return;
     const b=this.battle,t=b.tactics??={},plan=this.strategy();
-    if(b.enemy.id==='tracker'&&action.startsWith('MASK_')){
+    if(action.startsWith('MASK_')){
       if(!plan.counter)return;
       const chosen=Number(action.at(-1));
       if(chosen!==plan.slot){
+        if(b.enemy.id==='sharer'){
+          t.copies=Math.min(3,(t.copies||0)+1);
+          b.clue=t.stopped?'縮小範圍無法移除舊副本。請聯絡收到的人。':'通知靜音了，但照片還在轉傳。先控制能看的人。';
+          this.view.addLog(b.clue);this.persistBattle();this.render();return;
+        }
+        if(b.isBoss){
+          b.clue='相簿反擊！'+plan.reason+'。請重新觀察或請夥伴協助。';
+          t.ready=false;this.view.addLog(b.clue);this.persistBattle();this.render();return;
+        }
         b.clue='先看敵方預告。這次要阻止的是「'+plan.intent+'」。';
         this.view.addLog(b.clue);this.render();return;
       }

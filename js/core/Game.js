@@ -1,3 +1,4 @@
+import {compact} from './Compact.js';
 import {ChapterFour} from '../ch4/ChapterFour.js';
 import {ChapterThree} from '../ch3/ChapterThree.js';
 import { GameState } from './GameState.js?v=ch1summary1';
@@ -48,10 +49,20 @@ export class Game {
   }
   async initialize() {
     if (!this.root) throw new Error('找不到遊戲根節點。');
+    this.ready=false;
+    this.root.querySelector('#retry-load')?.addEventListener('click',()=>location.reload());
+    this.saveManager.onConflict=()=>{
+      let dialog=this.root.querySelector('#save-conflict');
+      if(dialog)return;
+      dialog=document.createElement('dialog');dialog.id='save-conflict';dialog.className='link-lab';
+      dialog.innerHTML='<h2>另一個分頁已更新進度</h2><p>已停止本頁寫入，保留另一頁的進度。請先關閉另一頁，再重新載入並選「繼續遊戲」。</p><button type="button">重新載入</button>';
+      dialog.oncancel=e=>e.preventDefault();dialog.querySelector('button').onclick=()=>location.reload();
+      this.root.append(dialog);dialog.showModal();
+    };
     this.syncSaveUi();
     this.root.addEventListener('click', (event) => {
       const button = event.target.closest('[data-action]');
-      if (!button || button.disabled) return;
+      if (!this.ready||!button || button.disabled) return;
       const status = this.root.querySelector('#save-status');
       try {
         const message = this.handleAction(button.dataset.action);
@@ -66,14 +77,17 @@ export class Game {
   async initializeData() {
     const status = this.root.querySelector('#data-status');
     try {
-      const data = await this.dataLoader.loadAll();
+      const data = await this.dataLoader.loadAll(n=>{if(status)status.textContent='正在準備遊戲 '+n+' / '+Object.keys(DATA_MANIFEST).length});
+      data.scenes=JSON.parse(JSON.stringify(data.scenes),(_,v)=>typeof v==='string'?compact(v):v);
       this.data = data;
       this.setupStep4();
       const total = Object.keys(DATA_MANIFEST).length;
       if (status) status.textContent = `資料層已載入 ${Object.keys(data).length}/${total}`;
-      document.documentElement.dataset.gameReady = 'true';
+      this.ready=true;
+      for(const name of ['start','settings']){const btn=this.root.querySelector('[data-action="'+name+'"]');if(btn)btn.disabled=false}
+      this.syncSaveUi();document.documentElement.dataset.gameReady = 'true';
     } catch (error) {
-      if (status) status.textContent = '資料載入失敗';
+      const retry=this.root.querySelector('#retry-load');if(retry)retry.hidden=false;if (status) status.textContent = '資料載入失敗，請檢查連線再試一次。';
       this.showDevelopmentError(error.message);
       throw error;
     }
@@ -123,6 +137,24 @@ export class Game {
     this.root.querySelector('#puzzle-exit')?.addEventListener('click',()=>this.puzzleManager.exit());
     this.root.querySelector('#reflection-submit')?.addEventListener('click',()=>this.reflectionManager.submit());
     this.root.querySelector('#reflection-complete')?.addEventListener('click',()=>this.reflectionManager.exit());
+    this.root.querySelector('#memory-room')?.addEventListener('click',()=>{
+      const room=this.root.querySelector('#evidence-room'), f=this.state.get('flags');
+      const cards=[
+        ['KAI · 第一張照片',({current:'即時定位',general:'大略區域',none:'未標位置'})[f.act1LocationMode]||'缺少紀錄','地點標籤能縮小範圍，背景也可能透露地點。'],
+        ['MIO · 發布紀錄',({now:'立即分享',later:'稍後分享'})[f.act1Timing]||'缺少紀錄','照片的時間和現在可能不同。'],
+        ['RIN · 第二張照片',({public:'公開',friends:'朋友',selected:'指定對象',private:'私人'})[f.act2Audience]||'缺少紀錄','能看到照片，仍要先問過才能轉傳。']
+      ];
+      room.innerHTML='<h2>回憶修復室</h2><p>選兩張紀錄，看看能推測什麼。</p>'+cards.map(([a,b],i)=>'<p><label><input type="checkbox" value="'+i+'"> '+a+' ｜ '+b+'</label></p>').join('')+'<p role="status"></p><button>回到章末</button>';
+      room.onchange=()=>{
+        const picks=[...room.querySelectorAll(':checked')],out=room.querySelector('[role=status]');
+        out.textContent=picks.map(p=>cards[p.value][2]).join(' ');
+        if(picks.length>=2){
+          out.textContent+=' 仍無法確定本人現在在哪裡，或誰已經看過。已解鎖第四章接力提示。';
+          this.state.set('flags.repairedClue',true);this.saveManager.save();
+        }
+      };
+      room.querySelector('button').onclick=()=>room.close();room.showModal();
+    });
     this.root.querySelector('#ch2-complete-menu')?.addEventListener('click',()=>this.returnToMainMenu());
     this.root.querySelector('#survey-form')?.addEventListener('submit',(event)=>{event.preventDefault();this.submitSurveyForm();});
     this.root.querySelector('#survey-skip')?.addEventListener('click',()=>this.submitSurveyForm({skip:true}));
@@ -1130,6 +1162,7 @@ export class Game {
       box.showModal();return;
     }
     if (action === 'start'||action==='fresh') {
+      this.saveManager.clockReset?.();
       this.state.reset();
       this.guidanceManager.startIntro();
       return '故事介紹已開始。';
@@ -1170,7 +1203,7 @@ export class Game {
     if(!screen||!visual||!contentNode||!actionsNode)return;
     this.root.querySelector('#environment-closeup-kicker').textContent=kicker;
     this.root.querySelector('#environment-closeup-title').textContent=title;
-    visual.src=image;visual.alt=alt;
+    visual.src=compact(image);visual.alt=alt;
     contentNode.innerHTML=content;
     actionsNode.replaceChildren(...actions.map(({action,label,secondary=false,disabled=false})=>{const button=document.createElement('button');button.type='button';button.dataset.closeupAction=action;button.textContent=label;button.disabled=disabled;if(secondary)button.className='secondary';return button;}));
     screen.hidden=false;this.state.set('mode',GAME_MODE.MENU);this.state.set('playerMovementLocked',true);this.root.dataset.gameMode='environment-closeup';
@@ -1238,6 +1271,7 @@ export class Game {
 
   openSurveyForm(){
     const screen=this.root.querySelector('#survey-screen');const form=this.root.querySelector('#survey-form');
+    const image=screen?.querySelector?.('[data-reward]');if(image?.dataset?.reward&&!image.getAttribute('src'))image.src=compact(image.dataset.reward);
     form?.reset();if(screen)screen.hidden=false;
     this.state.set('flags.surveyStarted',true);this.state.set('mode',GAME_MODE.MENU);this.state.set('playerMovementLocked',true);if(this.root?.dataset)this.root.dataset.gameMode='survey';
   }
@@ -1460,7 +1494,13 @@ export class Game {
   }
 
   syncSaveUi() {
-    const hasSave = this.saveManager.hasSave();
+    const time=this.root.querySelector('#play-times');
+    if(time&&this.saveManager.storage)try{
+      const ms=JSON.parse(this.saveManager.storage.getItem(this.saveManager.slot))?.state?.flags?.playMs;
+      time.textContent=ms?'本機前景累計（含支線） '+[1,2,3,4].map(n=>{const t=Math.floor((ms['c'+n]||0)/1000);return n+'章 '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}).join(' ｜ '):'';
+    }catch{}
+
+    const hasSave = this.ready&&this.saveManager.hasSave();
     const restore=this.root.querySelector('[data-action="restore"]');
     if(restore)restore.hidden=!this.saveManager.hasBackup();
     const status=this.root.querySelector('#save-status'),stamp=this.saveManager.timestamp();

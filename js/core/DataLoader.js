@@ -129,8 +129,11 @@ export class DataLoader {
     return structuredClone(value);
   }
 
-  async loadAll() {
-    const entries = await Promise.all(Object.keys(DATA_MANIFEST).map(async (name) => [name, await this.load(name)]));
+  async loadAll(progress) {
+    let loaded=0;
+    const entries = await Promise.all(Object.keys(DATA_MANIFEST).map(async name=>{
+      const value=await this.load(name);progress?.(++loaded);return [name,value];
+    }));
     return Object.fromEntries(entries);
   }
 
