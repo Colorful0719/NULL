@@ -11,7 +11,7 @@ function field(c,w,p){
  const base=c.round===0?(p.leg===0?12:8):0;
  const ports=w.ports.map((name,i)=>{
   const role=mates.includes(name)?name:null;
-  const label='ABC'[i]+'　'+name+((p.hint||c.assist||(c.laneMap&&c.round===2))&&w.target[p.leg]===i?' ◀':'');
+  const label='ABC'[i]+'　'+name+((p.hint||c.assist||c.mioGuide&&c.round===0||(c.laneMap&&c.round===2))&&w.target[p.leg]===i?' ◀':'');
   return {role,label,frame:4*(1+mates.indexOf(role))};
  });
  const grid=Array.from({length:45},(_,i)=>{
@@ -30,14 +30,18 @@ export function panel(c){
  let title='',left='',body='',actions='',channel='PING　/　私人對話';
  switch(c.stage){
  case 'invite':
+ if(!c.read)return '<header><b>放學後　16:08</b>'+btn('menu','儲存 · 主選單')+'</header><div class="lock44">'+btn('read','<span class="phone-notification-mark">P</span><b>PING · MIO</b><br>班群在問練習時間，可以直接傳截圖嗎？<br><small>點開通知</small>')+'</div>';
  title='不能轉傳的那句話';
  left=box('MIO → RIN　16:08','班群在問明天幾點練大隊接力。我直接截圖貼上去比較快，可以嗎？')+box('RIN → MIO','等一下！截圖會把我剛才說的話也一起傳出去。');
- body=sports('8','race-finale','運動會操場')+'運動會倒數三天。上次大隊接力練習，RIN 交棒時掉了棒。下課鐘響了，班群跳出一則訊息。「明天還要練嗎？要帶什麼？」<p>回走廊右上方找 RIN。也可以先問 MIO、KAI，或查看左側公布欄。</p>';
+ body='運動會倒數三天。上次大隊接力練習，RIN 交棒時掉了棒。下課鐘響了，班群跳出一則訊息。「明天還要練嗎？要帶什麼？」<p>回走廊右上方找 RIN。也可以先問 MIO、KAI，或查看左側公布欄。</p>';
  actions=next('go','回到校園走廊');break;
+ case 'walk':return '';
+ case 'sideline':
+ title='RIN · 接力前';left=box('RIN',trustLine(c));body='從走廊中央往下走，到南側出口前往操場。';actions=btn('reopen','打開 PING 看紀錄')+next('back','回到走廊');break;
  case 'kai':case 'board':case 'mio':
  title=({kai:'跑道旁的 KAI',board:'運動會布告欄',mio:'先聽 MIO 怎麼說'})[c.stage];
- left=box(({kai:'KAI',mio:'MIO',board:'五、六年級大隊接力'})[c.stage],({kai:'我明天可以早點到操場。對了，上次有人收回班群照片，我存下來的那張還在耶。來，我陪你練內側交棒，最後一棒可以走中間！',mio:'練習時間可以傳到班群。RIN 那兩句，要分開問她願不願意。',board:'明天早自習在操場集合。帶水壺、穿運動鞋，先練習交棒。記住接棒位置，最後一棒會標出隊友。'})[c.stage]);
- body='RIN 在走廊右上方等你。';actions=next('back','回走廊');break;
+ left=box(({kai:'KAI',mio:'MIO',board:'五、六年級大隊接力'})[c.stage],({kai:'我明天可以早點到操場。對了，上次有人收回班群照片，我存下來的那張還在耶。來，我陪你練內側交棒，最後一棒可以走中間！',mio:'練習時間可以傳到班群。RIN 那兩句，要分開問她願不願意。我會標出第一棒原本的收件人。',board:'明天早自習在操場集合。帶水壺、穿運動鞋，先練習交棒。記住接棒位置，最後一棒會標出隊友。'})[c.stage]);
+ body=c.walking?'從中央走廊往下走到南側出口。':'RIN 在走廊右上方等你。';actions=next('back','回走廊');break;
  case 'compose':
  title='陪 RIN 選擇傳給誰';
  left='<p>MIO ↔ RIN　兩人的私訊紀錄</p>'+texts.map((t,i)=>btn('msg'+i,(sent(c).includes(i)?'✓ ':'○ ')+(i===0?'MIO':'RIN')+'　'+t,sent(c).includes(i)?'on':'')).join('')+'<small>'+(c.mode===1?'整頁截圖會帶出所有對話和姓名。':'點訊息選取或取消，可選多句。')+'</small>';
@@ -51,10 +55,10 @@ export function panel(c){
  actions=btn('edit','回去調整')+next('send',c.to?'模擬送出':'請 MIO 另發公告');break;
  case 'after':
  title=c.to?'訊息到了，然後呢？':'公告和私訊分開了';
- channel='PING　/　'+recipients[c.to];
- left=box('收件狀態',result(c))+(c.copied?box('KAI',c.removed?'另存的那份我已經刪掉了。':'我剛剛另外存了一份，要留著嗎？'):'');
+ channel='PING　/　'+(c.to?recipients[c.to]:'班群 · 新公告');
+ left=(c.to&&!c.withdrawn?thread(sent(c),c.mode!==0):'')+box('收件狀態',result(c))+(c.copied?box('KAI',c.removed?'另存的那份我已經刪掉了。':'我剛剛另外存了一份，要留著嗎？'):'');
  body=consequence(c)+(c.unasked.length?'<p>送出前還沒問過 '+c.unasked.map(x=>x.toUpperCase()).join('、')+'。</p>':'')+(c.talked?'<p>你已和當事人談過。</p>':'');
- actions=(!c.talked?btn('talk','和兩人談談'):'')+(c.to&&!c.withdrawn?btn('withdraw','收回貼文'):'')+(c.copied&&!c.removed?btn('remove','請 KAI 刪副本'):'')+next('boss','調查異常訊號');break;
+ actions=(!c.talked?btn('talk','和兩人談談'):'')+(c.to&&!c.withdrawn?btn('withdraw','收回貼文'):'')+(c.copied&&!c.removed?btn('remove','請 KAI 刪副本'):'')+next('boss','關閉手機 · 回校園');break;
  case 'switch':{
  const w=waves(c)[c.round],p=c.runner||{x:0,y:2,leg:0};
  title=w.title;channel='SWITCH　/　接力 '+(c.round+1)+' · 3';
@@ -64,14 +68,20 @@ export function panel(c){
  }
  case 'quiet':case 'complete':
  title=c.stage==='quiet'?'運動會當天 · 接力區':'第四章完成';channel='SPORTS DAY　/　大隊接力';
- left=box('分享前的確認',!c.to?'保留私訊，另外通知全班':c.asked.length?'問過 '+c.asked.map(x=>x.toUpperCase()).join('、'):'沒有先詢問')+box('你的選擇',c.to?modes[c.mode]+' · '+sent(c).map(i=>names[i]).join('、')+' → '+recipients[c.to]:'保留原對話')+box('最後的狀態',result(c)+(c.talked?'你也和當事人談過。':''));
+ left=box('RIN · 賽後',trustLine(c))+box('分享前的確認',!c.to?'保留私訊，另外通知全班':c.asked.length?'問過 '+c.asked.map(x=>x.toUpperCase()).join('、'):'沒有先詢問')+box('你的選擇',c.to?modes[c.mode]+' · '+sent(c).map(i=>names[i]).join('、')+' → '+recipients[c.to]:'保留原對話')+box('最後的狀態',result(c)+(c.talked?'你也和當事人談過。':''));
  body=finishLine(c)+box('MIO','你願意告訴我，不代表我可以告訴全班。')+box('NULL','照片、位置、遊戲紀錄，還有你說過的話……把它們放在一起，會看見誰？');
  actions=c.stage==='quiet'?next('reflect','想想這次的選擇'):btn('replay','重玩第四章')+next('menu','回主選單');break;
  default:throw Error('Unknown communication stage');
  }
+ if(['invite','compose','preview','after'].includes(c.stage)){
+  return '<div class="phone-shell ping44"><div class="phone-status"><b>NULL PHONE</b>'+btn('menu','存檔離開')+'</div><div class="phone-conversation-header"><span class="phone-avatar">P</span><b>'+channel+'</b></div><div class="phone-content"><h2 tabindex="-1">'+title+'</h2><div class="phone-thread">'+left+'</div><div class="ping-controls">'+body+'</div><p role="status">'+c.notice+'</p><footer>'+actions+'</footer></div></div>';
+ }
  return '<header><b>04　不能轉傳的那句話</b>'+btn('menu','儲存 · 主選單')+'</header><div class="sig-pair"><aside><div class="sig-channel">'+channel+'</div>'+left+'</aside><article><h2 tabindex="-1">'+title+'</h2>'+body+'<p role="status">'+c.notice+'</p><footer>'+actions+'</footer><small>虛構通訊演練 · 不會傳送真實訊息</small></article></div>';
 }
 
+function trustLine(c){
+ return ({trusted:'你先問過才傳，我很放心。交棒時我會揮手讓你看見！',repair:'謝謝你跟我說，也處理了副本。今天我們再一起練一次。',hurt:'我還在意那段話被傳出去。跑完我們一起確認還有誰留著，好嗎？',unsure:'下次也先讓我看看你要傳的內容，好嗎？'})[c.trust]||'我們一起跑完最後一棒。';
+}
 function consequence(c){
  const ids=sent(c);
  if(!c.to)return box('班群 · MIO','明天早自習到操場練大隊接力，記得帶水壺！')+box('RIN','謝謝你另外寫，這樣我就放心了。');

@@ -80,8 +80,12 @@ export class ChapterThree {
   const g=this.game,c=this.progress;
   g.state.set('activeFlow.dialogue',null);g.state.set('exploration.returnContext',null);
   if(role==='intro')c.stage='meet';
+  if(role==='kai')c.kaiGuide=true;
   if(role==='mio')c.stage='reward';
-  if(role==='rin')c.stage=c.audit?'files':'sort';
+  if(role==='rin'){
+   c.stage=c.audit?'archive':'sort';
+   c.room={x:3,y:3,found:[]};
+  }
   if(role==='end')c.stage='reflect';
   this.store(c);
   if(role==='mio'||role==='rin'){

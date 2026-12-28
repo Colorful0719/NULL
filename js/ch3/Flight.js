@@ -72,11 +72,11 @@ export function apply(c,a){
   if(a==='rescue'){
    if(c.rescues.includes(c.round)){c.feedback='本趟小艇已接回，現在可以送貨。';break}
    const moves=path(route,c.pos,route.pickup);
-   c.feedback=moves?.length?'救援 ◆ 往「'+labels[moves[0]]+'」飛，先別碰到 ★。':'從這裡無法先到小艇，請重飛本趟。';break;
+   c.feedback=moves?.length?'救援艇 往「'+labels[moves[0]]+'」飛，先別碰到 ★。':'從這裡無法先到小艇，請重飛本趟。';break;
   }
   if(a==='hint'){
    const moves=path(route,c.pos);
-   c.feedback=moves?.length?'送貨 ★ 試試往「'+labels[moves[0]]+'」飛。':'這裡到不了終點，請按重飛。';break
+   c.feedback=moves?.length?'送貨信標 試試往「'+labels[moves[0]]+'」飛。':'這裡到不了終點，請按重飛。';break
   }
   if(!Object.hasOwn(directions,a))return false;
   const p=slide(route,c.pos,a);
@@ -89,7 +89,7 @@ export function apply(c,a){
   if(p===route.goal){
     c.legs.push(c.steps-c.legs.reduce((x,y)=>x+y,0));
     if(c.round===routes.length-1)next('result');
-    else {c.from=null;c.pos=routes[++c.round].start;if(c.audit&&c.round===1)next('notify');c.feedback=c.stage==='notify'?'第一趟送達了！通知只會影響提醒，不影響救援。':'送達！下一趟，讓飛船停在星星上。'}
+    else {c.from=null;c.pos=routes[++c.round].start;if(c.audit&&c.round===1)next('notify');c.feedback=c.stage==='notify'?'第一趟送達了！通知只會影響提醒，不影響救援。':'送達！下一趟，讓飛船停在金色信標上。'}
   }break;
  }
  case 'result':
@@ -97,6 +97,22 @@ export function apply(c,a){
   c.shared=a==='share';next('receipt');break;
  case 'receipt':
   if(a!=='back')return false;next('find');break;
+ case 'archive':{
+  const room=c.room,d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[a];
+  if(!d)return false;
+  const x=room.x+d[0],y=room.y+d[1];
+  if(x<0||x>6||y<0||y>3||y===0&&x!==3||y===3&&x!==3){c.feedback='資料櫃擋住了路。沿著地板移動。';break}
+  Object.assign(room,{x,y});
+  const i=y===1?[0,3,6].indexOf(x):-1;
+  if(i>=0&&!room.found.includes(i)){
+   room.found.push(i);c.feedback='找到線索 · ' +cards(c)[i][0];
+  }
+  if(y===0){
+   if(room.found.length===3){next('files');c.feedback='管理員：把你找到的三份資料依來源歸檔，就能查看它們存在哪裡。'}
+   else c.feedback='管理員：還少 '+(3-room.found.length)+' 份紀錄。看看左右兩側的工作台。';
+  }
+  break;
+ }
  case 'files':{
   if(!/^file[0-2]-[0-2]$/.test(a))return false;
   const i=Number(a[4]),k=Number(a[6]);
@@ -127,8 +143,8 @@ export function apply(c,a){
   const i=Number(a[4]),k=Number(a[6]);
   if(c.cuts.includes(k)||c.cuts.some(j=>relays(c)[j].answer===i))return false;
   const link=relays(c)[k];
-  if(i!==link.answer){c.errors++;c.feedback=link.hint;break}
-  c.cuts.push(k);c.broken=c.cuts.length;c.feedback=link.result;
+  c.lastCut=null;if(i!==link.answer){c.errors++;c.feedback=link.hint;break}
+  c.lastCut=k;c.cuts.push(k);c.broken=c.cuts.length;c.feedback=link.result;
   if(c.broken===3)next('clear');break;
  }
  case 'sort':{

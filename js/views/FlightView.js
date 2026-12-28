@@ -1,24 +1,25 @@
-import {routes,labels,cards,flow,controls,categories,relays} from '../ch3/Flight.js';
+import {routes,slide,labels,cards,flow,controls,categories,relays} from '../ch3/Flight.js';
 
 const btn=(id,label,style='')=>'<button type="button" class="'+style+'" data-flight="'+id+'">'+label+'</button>';
 const tag=t=>'<span class="flight-tag">'+t+'</span>';
 const art=(i,group=3)=>'<img class="star-piece" draggable="false" alt="" src="assets/ch34/'+group+'-'+i+'.webp">';
 const icon=i=>art(i,6);
-function relayArt(cuts){
+function relayArt(cuts,lastCut=null){
  if(typeof cuts==='number')cuts=[0,1,2].slice(0,cuts);
  const links=[[150,17],[47,143],[254,144]].map(([x,y],i)=>
-  '<path d="M150 87L'+x+' '+y+'" stroke="'+(cuts.includes(i)?'transparent':'#7ffff9')+'" stroke-width="4" stroke-dasharray="6 4"/>').join('');
+  '<path class="'+(i===lastCut?'broken44':'live44')+'" d="M150 87L'+x+' '+y+'" stroke="'+(i===lastCut?'#fff3a1':cuts.includes(i)?'transparent':'#7ffff9')+'" stroke-width="4" stroke-dasharray="6 4"/>').join('');
  return '<div class="core-art" role="img" aria-label="剩餘 '+(3-cuts.length)+' 條連線"><svg viewBox="0 0 300 200">'+links+'</svg></div>';
 }
 function grid(c){
  const r=routes[c.round];
+ const stops=c.kaiGuide?Object.keys(labels).map(dir=>slide(r,c.pos,dir)):[];
  const pending=!c.rescues?.includes(c.round);
  const cell=p=>'第 '+(Math.floor(p/5)+1)+' 列，第 '+(p%5+1)+' 欄';
  const info='五乘五星圖。飛船'+cell(c.pos)+'。終點'+cell(r.goal)+(pending?'。小艇'+cell(r.pickup):'。已救援')+'。岩石：'+r.rocks.map(cell).join('、');
  const offset=c.from==null?'':' style="--dx:'+((c.from%5-c.pos%5)*100)+'%;--dy:'+((Math.floor(c.from/5)-Math.floor(c.pos/5))*100)+'%"';
  return '<div class="flight-grid" role="img" aria-label="'+info+'">'+Array.from({length:25},(_,i)=>{
  const kind=i===c.pos?'ship':i===r.goal?'goal':r.rocks.includes(i)?'rock':i===r.pickup&&pending?'beacon':'space';
- return '<span class="f-'+kind+'"'+(kind==='ship'?offset:'')+'>'+(kind==='ship'?art(c.gold?1:0)+art(11):kind==='goal'?art(8):kind==='beacon'?art(3):kind==='rock'?art(4+r.rocks.indexOf(i)%4):i===r.pickup?art(10):'')+'</span>';
+ return '<span class="f-'+kind+(stops.includes(i)&&i!==c.pos?' kai-stop':'')+'"'+(kind==='ship'?offset:'')+'>'+(kind==='ship'?art(c.rescues?.length===3?2:c.gold?1:0)+art(11):kind==='goal'?art(8):kind==='beacon'?art(3):kind==='rock'?art(4+r.rocks.indexOf(i)%4):i===r.pickup?art(10):'')+'</span>';
  }).join('')+'</div>';
 }
 export function flightPanel(c){
@@ -29,9 +30,19 @@ export function flightPanel(c){
  const row=(key,value)=>'<div class="flight-row"><span>'+key+'</span><b>'+value+'</b></div>';
  const choice=(yes,no)=>btn('allow',yes,primary)+btn('deny',no);
  switch(c.stage){
+ case 'archive':{
+  const {x,y,found}=c.room;
+  title='星港資料室';
+  const stamp=(col,row,content)=>'<span style="left:'+(32+col*6)+'%;top:'+([37,49,58,69][row])+'%">'+content+'</span>';
+  visual='<div class="archive-map">'+stamp(3,0,'<b>管理員</b>')+
+   [0,3,6].map((col,i)=>found.includes(i)?'':stamp(col,1,icon([0,3,1][i]))).join('')+
+   stamp(x,y,'<i class="room-player" aria-label="玩家"></i>')+'</div>';
+  body=tag('已找到 '+found.length+'／3')+'<p>移動到發亮的紀錄上，再走到上方找管理員。</p>'+found.map(i=>row(['名冊','航行簿','權限'][i],cards(c)[i][0])).join('');
+  actions='<div class="flight-pad">'+['left','up','down','right'].map((k,i)=>btn(k,['←','↑','↓','→'][i]+labels[k])).join('')+'</div>';break;
+ }
  case 'reward':
  title='出發前，想換艘船嗎？';
- body='送出預設代號「小彗星」，星港會把它存進玩家名冊，送你一艘金色飛船。兩種船速度相同。也可以不填，靠救援解鎖極光船。';
+ body='MIO 拿出手機：「來幫我送三趟貨吧！」<br>送出預設代號「小彗星」，星港會把它存進玩家名冊，送你一艘金色飛船。兩種船速度相同。也可以不填，靠救援解鎖極光船。';
  actions=btn('gold','送出「小彗星」・領金船',primary)+btn('skip','不提供・用藍船');
  visual='<div class="flight-pair">'+art(0)+art(1)+'</div>';break;
  case 'gps':
@@ -46,6 +57,7 @@ export function flightPanel(c){
  case 'fly':
  title=['01　月台出發','02　穿過星礁','03　最後的信標'][c.round];visual=grid(c);
  body=tag(c.port+'港')+tag(steps)+tag('救援 '+(c.rescues?.length||0)+'／3')+'<p>方向鍵、WASD 或點按。滑到障礙前才停。停在金色信標送達，自動進下一趟。</p><p class="flight-extra">'+(c.rescues?.includes(c.round)?'本趟小艇已救援 ✓':'選做：先停在白色救援艇所在格救援。救滿三艘換極光船。')+'</p>';
+ if(c.kaiGuide)body+=tag('KAI · 青框標出下一步能停的位置');
  actions='<div class="flight-pad">'+Object.keys(labels).map(k=>btn(k,({up:'↑',left:'←',right:'→',down:'↓'})[k]+labels[k])).join('')+'</div>'+btn('reset','本趟重飛')+btn('hint','送貨提示')+btn('rescue','救援提示');break;
  case 'result':
  title='三趟全數送達！';
@@ -69,7 +81,7 @@ export function flightPanel(c){
   const targets=proof?relays(c).map(x=>x.claim):categories;
   const taken=i=>proof?done.some(k=>relays(c)[k].answer===i):done.includes(i);
   const chips=evidence.map((label,i)=>taken(i)?'':'<button type="button" draggable="true" data-chip="'+i+'" aria-pressed="false">'+icon((proof?[1,3,5]:[0,4,1])[i])+label+'</button>').join('');
-  visual='<div class="case-stack">'+(proof?relayArt(done):'<b>待查資料</b>')+chips+'</div>';
+  visual='<div class="case-stack">'+(proof?'<b>RELAY　連線 '+(3-done.length)+' / 3</b><meter min="0" max="3" value="'+(3-done.length)+'"></meter>'+relayArt(done,c.lastCut):'<b>待查資料</b>')+chips+'</div>';
   body=tag('已完成 '+done.length+'／3')+'<p>拖曳'+(proof?'證據到錯誤說法':'卡片到資料夾')+'，或先點卡片再點目標。可自由選順序。</p>';
   actions=targets.map((label,i)=>proof&&done.includes(i)?'':'<button type="button" class="case-target" data-bin="'+i+'">'+(proof?icon(11):icon(6+i))+label+'</button>').join('');
   break;
@@ -125,10 +137,14 @@ export function flightPanel(c){
  }
  case 'clear':
   title='三條錯接的線，都斷開了。';
-  visual=relayArt(3);
+  visual=relayArt(3,c.lastCut);
   body='RELAY 靜了下來。螢幕上只剩一行字。「紀錄說得出你飛了幾步，卻說不出你為什麼出發。」';
   actions=btn('leave','回到走廊找 RIN',primary);break;
  default:throw Error('Unknown flight panel '+c.stage);
+ }
+ if(['reward','gps','port','notify'].includes(c.stage)){
+   const topic={reward:'PING · MIO',gps:'定位權限',port:'手動選港',notify:'通知權限'}[c.stage];
+   return '<div class="phone-shell"><div class="phone-status"><b>NULL PHONE</b><span>星港快遞</span></div><div class="phone-conversation-header">'+(visual||icon(1))+'<b>'+topic+'</b></div><div class="phone-content"><h2 tabindex="-1">'+title+'</h2><p>'+body+'</p><div class="phone-replies">'+actions+'</div><small>模擬操作，不會讀取裝置權限。</small></div></div>';
  }
  const room=['files','desk'].includes(c.stage)?'<img class="archive-room" alt="星港資料室" src="assets/ch34/5.webp">':'';
  return '<div class="flight-visual">'+room+(visual||'<div class="flight-orbit">'+ship+'</div>')+'</div><article><div class="flight-kicker">星港快遞　/　'+(c.stage==='fly'?'航行中':'第三章')+'</div><h2 tabindex="-1">'+title+'</h2><div class="flight-body">'+body+'</div><p class="flight-note" role="status">'+c.feedback+'</p><div class="flight-actions">'+actions+'</div><small>虛構服務演練 · 不讀取裝置權限、不外傳。學習進度保存在本機。</small></article>';
@@ -166,7 +182,7 @@ export class FlightView{
    if(action)act(action);
   });
   document.addEventListener('keydown',ev=>{
-   if(this.screen.hidden||this.screen.dataset.stage!=='fly'||ev.ctrlKey||ev.altKey||ev.metaKey)return;
+   if(this.screen.hidden||!['fly','archive'].includes(this.screen.dataset.stage)||ev.ctrlKey||ev.altKey||ev.metaKey)return;
    const key={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',w:'up',s:'down',a:'left',d:'right'}[ev.key.toLowerCase()];
    if(key){ev.preventDefault();if(!ev.repeat)act(key)}
   });
@@ -174,6 +190,7 @@ export class FlightView{
  render(c){
   const previous=this.screen.dataset.stage,focus=document.activeElement?.dataset?.flight;
   this.screen.hidden=false;this.screen.dataset.stage=c.stage;
+  this.screen.dataset.hit=c.lastCut!=null?'cut':c.stage==='proof'&&c.feedback?'miss':'';
   this.screen.classList.toggle('flight-aurora',c.rescues?.length===3);this.screen.classList.toggle('flight-gold',Boolean(c.gold));
   this.screen.querySelector('.flight-panel').innerHTML=flightPanel(c);
   const same=previous===c.stage&&focus?this.screen.querySelector('[data-flight="'+focus+'"]'):null;

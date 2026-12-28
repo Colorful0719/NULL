@@ -33,15 +33,20 @@ export function move(c,a){
  const pick=(prefix)=>a.startsWith(prefix)&&/^[012]$/.test(a.slice(prefix.length));
  c.notice='';
  switch(c.stage){
- case 'invite':if(a!=='go')return false;set('hall');break;
+ case 'invite':if(a==='read'){c.read=true;break}if(a!=='go')return false;set('hall');break;
+ case 'walk':
+  if(a==='track'){set('switch');loadWave(c);break}
+  if(['kai','board','mio','rin'].includes(a)){c.walking=true;set(a==='rin'?'sideline':a);if(a==='kai')c.practiced=true;if(a==='board')c.laneMap=true;break}
+  return false;
+ case 'sideline':if(a==='reopen'){set('after');break}if(a!=='back')return false;set('walk');break;
  case 'hall':
   if(!['kai','board','rin','mio'].includes(a))return false;
   if(a==='rin'){set('compose');break}
   if(a==='kai')c.practiced=true;
   if(a==='board')c.laneMap=true;
-  if(a==='mio'&&!c.asked.includes('mio'))c.asked.push('mio');
+  if(a==='mio'){c.mioGuide=true;if(!c.asked.includes('mio'))c.asked.push('mio')}
   set(a);break;
- case 'kai':case 'board':case 'mio':if(a!=='back')return false;set('hall');break;
+ case 'kai':case 'board':case 'mio':if(a!=='back')return false;set(c.walking?'walk':'hall');break;
  case 'compose':
   if(['rin','mio'].includes(a)){
    if(!c.asked.includes(a))c.asked.push(a);
@@ -69,7 +74,9 @@ export function move(c,a){
   if(a==='remove'&&c.copied&&!c.removed){c.removed=true;c.notice='KAI：我刪掉另存的那一份了。';break}
   if(a==='talk'&&!c.talked){c.talked=true;c.notice=exposed(c)?c.withdrawn && c.removed?'RIN：謝謝你處理兩份訊息。下次先問我吧。':c.withdrawn?'RIN：還能請 KAI 刪除他存的那份嗎？':c.removed?'RIN：還能把原訊息收回嗎？':'RIN：能幫忙收回，也請存過的人刪除嗎？':'MIO：下次要換收件人，再問我們一次。';break}
   if(a!=='boss')return false;
-  set('switch');loadWave(c);break;
+  c.trust=c.copied?(c.withdrawn&&c.removed&&c.talked?'repair':'hurt'):c.unasked?.length?'unsure':'trusted';
+  if(c.trust==='trusted'||c.trust==='repair')c.laneMap=true;
+  set('walk');break;
  case 'switch':{
   if(!c.runner)loadWave(c);
   const p=c.runner,w=waves(c)[c.round];
@@ -79,8 +86,8 @@ export function move(c,a){
   if(a==='miss'){c.notice='還沒接穩！留在這格等下一次亮起，或開啟不計時輔助。';break}
   if(a==='retry'){Object.assign(p,{x:0,y:2});break}
   if(a==='hint'){p.hint=true;c.notice=w.hint;break}
-  if(c.round===2&&a==='remove'&&c.copied&&!c.removed){c.removed=true;c.notice='KAI 已刪除自己的副本。';break}
-  if(c.round===2&&a==='withdraw'&&exposed(c)&&!c.withdrawn){c.withdrawn=true;c.notice='已收回。看過的人仍可能記得。';break}
+  if(c.round===2&&a==='remove'&&c.copied&&!c.removed){c.removed=true;if(c.withdrawn&&c.talked)c.trust='repair';c.notice='KAI 已刪除自己的副本。';break}
+  if(c.round===2&&a==='withdraw'&&exposed(c)&&!c.withdrawn){c.withdrawn=true;if(c.removed&&c.talked)c.trust='repair';c.notice='已收回。看過的人仍可能記得。';break}
   const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[a];
   if(d){
     const x=p.x+d[0],y=p.y+d[1];

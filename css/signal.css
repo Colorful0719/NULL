@@ -74,3 +74,41 @@
  #signal-screen[data-stage=switch]{padding:10px;gap:6px}
  #signal-screen[data-stage=switch] aside{gap:5px}
 }
+
+/* NULL PHONE / PING */
+#signal-screen:is([data-stage=invite],[data-stage=compose],[data-stage=preview],[data-stage=after]){padding:8px;background:linear-gradient(#06122bd9,#071c36c9),url(../assets/ch34/1.webp) center/cover}
+#signal-screen .ping44{width:min(34rem,100%);height:min(53rem,calc(100dvh - 16px));margin:auto;flex:none}
+#signal-screen .ping44 .phone-conversation-header{padding:8px 16px;background:#162849}
+#signal-screen .ping44 .phone-content{display:block;padding:12px 16px;overflow:auto}
+#signal-screen .ping44 .phone-thread{padding:0;overflow:visible;margin:12px 0}
+#signal-screen .ping44 .phone-thread button{text-align:left}
+#signal-screen .ping44 h2{font-size:1.15em}
+#signal-screen .ping44 .ping-controls{display:grid;gap:8px}
+#signal-screen .ping44 footer{margin-top:12px;position:sticky;bottom:0;background:#0b1120;padding:6px 0}
+#signal-screen .ping44 [role=status]{margin-top:8px}
+#signal-screen .lock44{margin:10vh auto}
+#signal-screen .lock44 button{padding:18px;text-align:left;max-width:400px;background:#0b1120eb}
+.lock44 .phone-notification-mark{float:left;margin:4px 14px 4px 0}
+#signal-screen[data-stage=switch]{padding:8px;gap:5px;background:#07192a}
+#signal-screen[data-stage=switch] header{width:100%}
+#signal-screen[data-stage=switch] .sig-pair{width:100%;flex:1 0 auto;align-items:center;border-radius:10px;background:#07192a}
+#signal-screen[data-stage=switch] aside{width:70%;gap:5px;padding:8px;background:transparent}
+#signal-screen[data-stage=switch] article{width:30%;background:#10243b;border-radius:16px;padding:14px}
+#signal-screen[data-stage=switch] .race-view{width:min(100%,calc(158dvh - 240px));align-self:center}
+#signal-screen[data-stage=switch] h2{font-size:1.2em}
+@media(orientation:portrait),(max-width:760px){
+ #signal-screen[data-stage=switch] .sig-pair{flex-direction:column;justify-content:center}
+ #signal-screen[data-stage=switch] :is(aside,article){width:100%;padding:6px}
+ #signal-screen[data-stage=switch] .race-view{width:100%}
+}
+@media(max-height:530px) and (orientation:landscape){
+ #signal-screen[data-stage=switch] .sig-pair{flex-direction:row;align-items:flex-start}
+ #signal-screen[data-stage=switch] aside{width:58%}
+ #signal-screen[data-stage=switch] article{width:42%}
+ #signal-screen[data-stage=switch] .race-view{width:100%}
+}
+
+
+@media(min-width:761px) and (orientation:landscape) and (min-height:531px){
+ #signal-screen[data-stage=switch] .race-view{width:min(100%,calc(157dvh - 280px))}
+}

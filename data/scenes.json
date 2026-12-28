@@ -1137,6 +1137,10 @@
         }
       ],
       "collisionRects": [
+        {"id":"neighborhood_canopy_0","x":7,"y":9,"width":4,"height":2},
+        {"id":"neighborhood_canopy_1","x":9,"y":11,"width":2,"height":2},
+        {"id":"neighborhood_canopy_2","x":16,"y":8,"width":2,"height":2},
+        {"id":"neighborhood_canopy_3","x":17,"y":15,"width":4,"height":1},
         {
           "id": "northwest_houses",
           "x": 0,
@@ -1412,6 +1416,9 @@
         }
       ],
       "collisionRects": [
+        {"id":"photo_street_canopy_0","x":8,"y":6,"width":2,"height":2},
+        {"id":"photo_street_canopy_1","x":22,"y":9,"width":2,"height":1},
+        {"id":"photo_street_canopy_2","x":6,"y":17,"width":2,"height":2},
         {
           "id": "northwest_houses",
           "x": 0,
@@ -1697,6 +1704,10 @@
         }
       ],
       "collisionRects": [
+        {"id":"school_front_canopy_0","x":0,"y":0,"width":3,"height":5},
+        {"id":"school_front_canopy_1","x":6,"y":8,"width":2,"height":4},
+        {"id":"school_front_canopy_2","x":29,"y":10,"width":1,"height":4},
+        {"id":"school_front_canopy_3","x":0,"y":10,"width":1,"height":4},
         {
           "id": "school_building",
           "x": 3,

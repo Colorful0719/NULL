@@ -37,12 +37,19 @@ export class ChapterFour{
   clearTimeout(this.cueTimer);
   const g=this.g,c=this.progress;
   g.chapterThree.hide();g.phoneManager.hide();this.screen.hidden=true;
-  if(c.stage==='hall'){g.mapManager.enter('ch4_school');return}
+  if(c.stage==='hall'||c.stage==='walk'){
+   const hall=g.data.scenes.find(s=>s.id==='ch4_school');
+   hall.entities=hall.entities.filter(e=>e.id!=='ch4_track');
+   hall.description=c.stage==='walk'?'沿中央走廊往下，靠近南側出口按 E 到操場。':'到右上方找 RIN，查看 PING 私訊。';
+   if(c.stage==='walk')hall.entities.push({id:'ch4_track',type:'object',position:{x:15,y:19},displayLabel:'操場 ↓',interaction:{kind:'ch4',role:'track',prompt:'按 E 前往運動會操場'}});
+   g.mapManager.enter('ch4_school');return
+  }
   if(c.stage==='reflect'){g.startReflection('ch4_reflection');return}
   g.root.dataset.gameMode='signal';g.state.set('mode',GAME_MODE.MENU);g.state.set('playerMovementLocked',true);
   const same=this.screen.dataset.stage===c.stage;
   const focus=globalThis.document.activeElement?.dataset?.ping;
   this.screen.dataset.stage=c.stage;this.screen.innerHTML=panel(c);this.screen.hidden=false;
+  if(c.stage==='after'||c.stage==='compose'&&c.notice)this.screen.querySelector('.ping44 footer')?.scrollIntoView?.({block:'nearest'});
   if(c.stage==='switch')this.armPass(c.runner);
   if(!same)this.screen.scrollTop=0;
   if(same&&c.notice)this.screen.querySelector('[role=status]')?.scrollIntoView?.({block:'nearest'});

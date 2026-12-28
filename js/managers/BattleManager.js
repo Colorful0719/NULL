@@ -24,11 +24,12 @@ export class BattleManager {
     const b=this.battle,t=b.tactics??{},id=b.phaseLimit||b.enemy.id;
     const photos=this.gameState.get('puzzleProgress.rin_photo_inspection.evidence')??[];
     const allies=this.gameState.get('partners.knownIds')??[];
+    const surge=id==='sharer'&&!t.stopped&&(t.copies||0)>0;
     const trail=['好友','班群','公開'].map((v,i)=>i<(t.copies||0)?'◌'+v:v).join(' → ');
     const slot=id==='sharer'?(t.stopped?1:0):id.startsWith('phase_')?Number(id[6]):t.tracking??0;
     const decoy={sharer:t.stopped?'再縮小一次':'只關通知',phase_1_memory:'替大家同意',phase_2_exposure:'刪掉自己的相簿',phase_3_profile:'用背景猜姓名'}[id];
     const info={
-      sharer:[t.stopped?'新轉傳已停，舊副本仍在':trail+' · 即將複製',t.stopped?'聯絡收件人刪副本':'縮小範圍',t.stopped?'處理已傳出的副本':'阻止下一次複製'],
+      sharer:[t.stopped?'新轉傳已停，舊副本仍在':trail+(surge?' · 下一回合連續轉傳兩次':' · 即將複製'),t.stopped?'聯絡收件人刪副本':'縮小範圍',t.stopped?'處理已傳出的副本':'阻止下一次複製'],
       tracker:[['校徽 → 學校','定位 → 地點','時鐘 → 作息'][slot],['遮蔽校徽','模糊位置','遮蔽時間'][slot],'解除追蹤'],
       phase_1_memory:['同意盾 · 誰也在照片裡？','私人珍藏','保留回憶，先不公開'],
       phase_2_exposure:[t.stopped?'已停止新轉傳':trail,'縮小範圍','停止新增觀眾'],
@@ -75,7 +76,7 @@ export class BattleManager {
         b.player.sp-=5;b.player.emotion=stance;t.cooldown=true;
         if(stance==='IMPULSE')b.enemy.hp=Math.max(0,b.enemy.hp-23);
         else if(stance==='AWARENESS'){t.ready=true;t.block=true}
-        else {t.block=true;StatusSystem.add(b.player.statuses,'PROTECTED')}
+        else {t.block=true;StatusSystem.add(b.player.statuses,'PROTECTED');if(b.enemy.id==='sharer'){t.copies=0;this.view.addLog('克制阻止擴散，轉傳鏈已重置。')}if(b.enemy.id==='tracker'){t.tracking=((t.tracking??0)+2)%3;t.ready=true;this.view.addLog('反向追查，已看穿下一條線索。')}}
         this.view.addLog(stance==='IMPULSE'?'衝動：快速打散干擾，這回合沒有防護。':stance==='AWARENESS'?'覺察：找出對策並打斷敵方。':'克制：阻止這次行動並獲得防護。');
       }else{
         const ally=action==='ALLY';
@@ -113,7 +114,11 @@ export class BattleManager {
       this.view.addLog('已阻止這回合的行動，沒有受到傷害。');
       this.transition(BATTLE_PHASE.PLAYER);this.persistBattle();return;
     }
-    if(!t.stopped&&(b.enemy.id==='sharer'||b.phaseLimit==='phase_2_exposure'))t.copies=Math.min(3,(t.copies||0)+1);
+    if(!t.stopped&&(b.enemy.id==='sharer'||b.phaseLimit==='phase_2_exposure'))t.copies=Math.min(3,(t.copies||0)+(b.enemy.id==='sharer'&&t.copies?2:1));
+    if(b.enemy.id==='sharer'&&t.copies===3&&!t.stopped){
+      const heal=Math.min(3,b.enemy.maxHp-b.enemy.hp);b.enemy.hp+=heal;
+      this.view.addLog('公開副本重新擴散。SHARER 回復 '+heal+' 點，縮小範圍可打斷。');
+    }
     const emotionMultiplier=EmotionSystem.multiplier(this.battle.enemy.emotion,this.battle.player.emotion); const statusMultiplier=StatusSystem.multiplier(this.battle.player.statuses,'incomingMultiplier'); const damage=BattleFormula.damage({baseDamage:this.battle.enemy.attack,emotionMultiplier,statusMultiplier});
     const statusId=this.battle.enemy.inflictedStatus??'CONFUSED';const statusName=STATUS_DEFINITIONS[statusId]?.displayName??'混亂';
     this.transition(BATTLE_PHASE.ENEMY_RESOLVE); this.battle.player.hp=Math.max(0,this.battle.player.hp-damage); StatusSystem.add(this.battle.player.statuses,statusId); this.view.addLog(`${this.battle.enemy.displayName} 使用「${this.battle.enemy.actionName??'資料干擾'}」，PLAYER 受到 ${damage} 點傷害並陷入「${statusName}」。`);
