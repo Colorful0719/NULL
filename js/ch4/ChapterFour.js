@@ -34,6 +34,7 @@ export class ChapterFour{
   s.set('activeFlow.reflection',null);s.set('activeFlow.ch4',{...begin(),assist:!!s.get('flags.repairedClue')});g.questManager.start('ch4_signal');this.resume();
  }
  resume(){
+  clearTimeout(this.cueTimer);
   const g=this.g,c=this.progress;
   g.chapterThree.hide();g.phoneManager.hide();this.screen.hidden=true;
   if(c.stage==='hall'){g.mapManager.enter('ch4_school');return}
@@ -42,22 +43,49 @@ export class ChapterFour{
   const same=this.screen.dataset.stage===c.stage;
   const focus=globalThis.document.activeElement?.dataset?.ping;
   this.screen.dataset.stage=c.stage;this.screen.innerHTML=panel(c);this.screen.hidden=false;
+  if(c.stage==='switch')this.armPass(c.runner);
   if(!same)this.screen.scrollTop=0;
   if(same&&c.notice)this.screen.querySelector('[role=status]')?.scrollIntoView?.({block:'nearest'});
   const target=same&&focus?this.screen.querySelector('[data-ping="'+focus+'"]'):null;
   (target||this.screen.querySelector('h2'))?.focus?.({preventScroll:true});
  }
+ armPass(p){
+  this.canPass=false;
+  const cue=this.screen.querySelector('.baton-cue');
+  if(!cue||p.paused||p.x!==8||p.y%2)return;
+  const pulse=open=>{
+   this.canPass=open;
+   cue.dataset.open=String(open);
+   this.screen.querySelector('.handoff')?.classList.toggle('pass-now',open);
+   cue.textContent=open?(p.steady?'輔助中 · 可交棒':'現在交棒！'):'等隊友伸手…';
+   if(!p.steady)this.cueTimer=setTimeout(()=>pulse(!open),open?1550:550);
+  };
+  pulse(!!p.steady);
+ }
  act(a){
   const c=this.progress,g=this.g;
   if(!c)return;
-  if(a==='menu'){this.screen.hidden=true;g.returnToMainMenu();return}
+  if(a==='menu'){clearTimeout(this.cueTimer);this.screen.hidden=true;g.returnToMainMenu();return}
   if(a==='replay')return this.start(true);
   const prev=c.stage;
+  const before=c.stage==='switch'?{...c.runner}:null;
+  if(before&&!before.paused&&a==='pass'&&before.x===8&&before.y===2*waves(c)[c.round].target[before.leg]&&!before.steady&&!this.canPass&&this.screen.querySelector('.baton-cue'))a='miss';
   if(!move(c,a))return;
   if(prev!==c.stage&&['compose','switch','reflect'].includes(c.stage)){
    g.state.set('activeFlow.ch4',c);g.questManager.advance('ch4_signal',c.stage);
   }
   this.save(c);this.resume();
+  if(!before||before.paused)return;
+  const sprite=this.screen.querySelector('.carrier');
+  if(a==='pass'&&(c.notice.startsWith('交棒成功')||c.stage==='quiet')){
+   const target=this.screen.querySelector('.baton-cue')||this.screen.querySelector('h2');
+   target?.insertAdjacentHTML?.('afterbegin','<img class="race-icon" src="assets/ch34/10-4.webp" alt="交棒成功">');
+  }else if(a==='miss'||c.notice.startsWith('換條')){
+   this.screen.querySelector('.baton-cue')?.insertAdjacentHTML?.('afterbegin','<img class="race-icon" src="assets/ch34/10-5.webp" alt="再試一次">');
+  }else if(sprite?.animate&&['up','down','left','right'].includes(a)&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+   const cell=sprite.parentNode.getBoundingClientRect(),x=(before.x-c.runner.x)*cell.width,y=(before.y-c.runner.y)*cell.height;
+   sprite.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'translate('+x/2+'px,'+(y/2-4)+'px)'},{transform:'translate(0,0)'}],{duration:145,easing:'ease-out'});
+  }
  }
  complete(){
   const g=this.g,c=this.progress;

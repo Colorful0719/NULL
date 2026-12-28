@@ -20,7 +20,7 @@ export function waves(c){
  ];
 }
 function loadWave(c){
- c.runner={x:0,y:2,leg:0};delete c.routes;delete c.fixed;
+ c.runner={x:0,y:2,leg:0,steady:!!c.runner?.steady};delete c.routes;delete c.fixed;
 }
 export function hurdle(c,x,y){
  const leg=c.runner?.leg||0;
@@ -75,6 +75,8 @@ export function move(c,a){
   const p=c.runner,w=waves(c)[c.round];
   if(a==='pause'){p.paused=!p.paused;break}
   if(p.paused)return false;
+  if(a==='steady'){p.steady=!p.steady;break}
+  if(a==='miss'){c.notice='還沒接穩！留在這格等下一次亮起，或開啟不計時輔助。';break}
   if(a==='retry'){Object.assign(p,{x:0,y:2});break}
   if(a==='hint'){p.hint=true;c.notice=w.hint;break}
   if(c.round===2&&a==='remove'&&c.copied&&!c.removed){c.removed=true;c.notice='KAI 已刪除自己的副本。';break}
