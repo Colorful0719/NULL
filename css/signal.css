@@ -147,3 +147,18 @@
 #signal-screen .ping44 footer{flex-wrap:wrap}
 #signal-screen .ping44 :is(button,.sig-bubble){white-space:normal;overflow-wrap:anywhere;min-width:0}
 @media(max-width:520px){#signal-screen .ping44 .phone-content{padding:8px 10px}#signal-screen .ping44 .phone-status{padding:6px 12px}}
+
+#signal-screen[data-stage=preview] .ping44{grid-template-rows:auto auto minmax(0,1fr) auto}
+#signal-screen[data-stage=preview] .ping44 footer{position:static;padding:10px 14px;margin:0;border-top:1px solid #465672}
+.scope46{flex:1 0 100%;padding:8px 10px;color:#ffe1a9;background:#4b2a22;border-left:4px solid #ffc266;border-radius:6px;line-height:1.35}
+.net45 .race-grid{grid-template:repeat(5,minmax(0,1fr))/repeat(9,minmax(0,1fr))}
+.net45 .lane-cell{min-width:0;min-height:0;container-type:size}
+.net45 .lane-cell i{font-size:min(74cqw,78cqh)}
+.net45 .lane-cell b{font-size:min(48cqw,64cqh);padding:0 2px}
+@media(max-height:470px){
+ #signal-screen[data-stage=preview] .phone-conversation-header{display:none}
+ #signal-screen[data-stage=preview] .ping44{grid-template-rows:auto minmax(0,1fr) auto}
+ #signal-screen[data-stage=preview] .ping44 footer{padding:4px 8px}
+ .scope46{font-size:13px;padding:4px 6px}
+}
+.net45 .lane-cell .carrier.packet45{position:static;display:grid;place-items:center;width:100%;height:100%}

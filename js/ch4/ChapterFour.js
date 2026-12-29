@@ -1,13 +1,18 @@
-import {begin,move,waves} from './Signal.js';
+import {ArtGate} from '../core/ArtGate.js';
+import {teamStart,move,waves,retaining} from './Signal.js';
 import {panel} from './Panel.js';
 import {GAME_MODE} from '../core/GameMode.js';
 export class ChapterFour{
  constructor(g){
+  this.trackArt=new ArtGate(['8','9-1','9-2','9-5','9-6','9-13','9-14','9-4','9-7','9-8','9-11','9-12','9-15','10-0','10-1','10-2','10-3','10-4','10-5']);
+  this.finishArt=new ArtGate(['11','9-9']);
+  this.networkArt=new ArtGate(['2']);
   this.g=g;this.screen=g.root.querySelector('#signal-screen');
   g.root.querySelector('#ch4-start').addEventListener('click',()=>this.start());
   globalThis.document?.addEventListener?.('keydown',e=>{
    if(this.screen.hidden||this.screen.dataset.stage!=='switch'||e.ctrlKey||e.altKey||e.metaKey)return;
    const a={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',w:'up',a:'left',s:'down',d:'right',e:'pass',p:'pause'}[e.key.toLowerCase()];
+   if(e.key.toLowerCase()==='f'&&this.progress.round===2&&this.progress.team&&!e.repeat){e.preventDefault();this.act('dash');return}
    if(a){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat||!['pass','pause'].includes(a))this.act(a)}
   },true);
   let touch=null;
@@ -46,7 +51,7 @@ export class ChapterFour{
    s.set('quests.ch4_signal',null);s.set('exploration.mapPositions.ch4_school',null);
   }
   s.set('chapter','CH4_SIGNAL');s.set('flags.ch4Complete',false);s.set('flags.ch4ReflectionComplete',false);
-  s.set('activeFlow.reflection',null);s.set('activeFlow.ch4',{...begin(),assist:!!s.get('flags.repairedClue')});g.questManager.start('ch4_signal');this.resume();
+  s.set('activeFlow.reflection',null);s.set('activeFlow.ch4',{...teamStart(),assist:!!s.get('flags.repairedClue')});g.questManager.start('ch4_signal');this.resume();
  }
  resume(){
   clearTimeout(this.cueTimer);
@@ -55,28 +60,35 @@ export class ChapterFour{
   if(c.stage==='hall'||c.stage==='walk'){
    const hall=g.data.scenes.find(s=>s.id==='ch4_school');
    hall.entities=hall.entities.filter(e=>e.id!=='ch4_track');
-   hall.description=c.stage==='walk'?'沿中央走廊往下，靠近南側出口按 E 到操場。':'到右上方找 RIN，查看 PING 私訊。';
-   if(c.stage==='walk')this.warmEnding();
+   hall.description=c.stage==='walk'?'南側出口到操場。選做：左上找 KAI、左側看布告欄後找右側 MIO、右上陪 RIN。':'右上找 RIN。選做：左上協助 KAI、左側讀布告欄後找右側 MIO。';
+   if(c.stage==='walk'){this.trackArt.prepare();this.finishArt.prepare()}else this.networkArt.prepare();
    if(c.stage==='walk')hall.entities.push({id:'ch4_track',type:'object',position:{x:15,y:19},displayLabel:'操場 ↓',interaction:{kind:'ch4',role:'track',prompt:'按 E 前往運動會操場'}});
    g.mapManager.enter('ch4_school');return
   }
   if(c.stage==='reflect'){g.startReflection('ch4_reflection');return}
   g.root.dataset.gameMode='signal';g.state.set('mode',GAME_MODE.MENU);g.state.set('playerMovementLocked',true);
+  const sport=c.stage==='switch'&&c.round===2;
+  const gate=sport?this.trackArt:c.stage==='switch'?this.networkArt:['quiet','complete'].includes(c.stage)?this.finishArt:null;
+  if(sport)this.finishArt.prepare();
+  if(gate&&!gate.ready){
+   this.screen.hidden=false;
+   this.screen.dataset.stage='loading';
+   this.screen.dataset.world='other';
+   if(gate.wait(this.screen,sport?'運動會跑道':gate===this.networkArt?'訊息模擬':'結局插圖',()=>this.resume())){
+    this.screen.insertAdjacentHTML('beforeend','<button data-ping="menu">儲存 · 主選單</button>');
+    return;
+   }
+  }
   const same=this.screen.dataset.stage===c.stage;
   const focus=globalThis.document.activeElement?.dataset?.ping;
   this.screen.dataset.world=c.stage==='switch'?(c.round===2?'sport':'network'):'other';this.screen.dataset.stage=c.stage;this.screen.innerHTML=panel(c);this.screen.hidden=false;
   if(c.stage==='after'||c.stage==='compose'&&c.notice)this.screen.querySelector('.ping44 footer')?.scrollIntoView?.({block:'nearest'});
-  if(c.stage==='switch')this.armPass(c.runner);
-  if(c.stage==='switch'&&c.round===2)this.warmEnding();
+  if(c.stage==='switch'&&(!c.team||c.round===2||c.tasks===1))this.armPass(c.runner);
+
   if(!same)this.screen.scrollTop=0;
   if(same&&c.notice)this.screen.querySelector('[role=status]')?.scrollIntoView?.({block:'nearest'});
   const target=same&&focus?this.screen.querySelector('[data-ping="'+focus+'"]'):null;
   (target||this.screen.querySelector('h2'))?.focus?.({preventScroll:true});
- }
- warmEnding(){
-  if(this.ending||typeof Image==='undefined')return;
-  this.anchor=new Image();this.anchor.src='assets/ch34/9-9.webp';
-  this.ending=new Image();this.ending.src='assets/ch34/11.webp';
  }
  armPass(p){
   this.canPass=false;
@@ -86,8 +98,8 @@ export class ChapterFour{
    this.canPass=open;
    cue.dataset.open=String(open);
    this.screen.querySelector('.handoff')?.classList.toggle('pass-now',open);
-   cue.textContent=this.screen.dataset.world==='network'?(open?'現在傳送！':'等候同步…'):open?(p.steady?'輔助中 · 可交棒':'現在交棒！'):'等隊友伸手…';
-   if(!p.steady)this.cueTimer=setTimeout(()=>pulse(!open),open?1550:550);
+   cue.textContent=this.screen.dataset.world==='network'?(open?(retaining(this.progress)?'現在保留！':'現在傳送！'):'等候同步…'):open?(p.steady?'輔助中 · 可交棒':'現在交棒！'):'等隊友伸手…';
+   if(!p.steady)this.cueTimer=setTimeout(()=>pulse(!open),open?(this.progress.team?.pace?2550:1550):550);
   };
   pulse(!!p.steady);
  }
@@ -95,6 +107,7 @@ export class ChapterFour{
   const c=this.progress,g=this.g;
   if(!c)return;
   if(a==='menu'){clearTimeout(this.cueTimer);this.screen.hidden=true;g.returnToMainMenu();return}
+  if(this.screen.dataset.stage==='loading')return;
   if(a==='replay')return this.start(true);
   const prev=c.stage;
   const before=c.stage==='switch'?{...c.runner}:null;
@@ -105,7 +118,7 @@ export class ChapterFour{
    g.state.set('activeFlow.ch4',c);g.questManager.advance('ch4_signal',c.stage);
   }
   this.save(c);this.resume();
-  if(!before||before.paused||c.stage==='walk')return;
+  if(!before||before.paused||c.stage==='walk'||this.screen.dataset.stage==='loading')return;
   const sprite=this.screen.querySelector('.carrier');
   if(a==='pass'&&c.stage==='quiet'){
    if(finish&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){

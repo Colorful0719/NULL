@@ -1,3 +1,4 @@
+import {ArtGate} from '../core/ArtGate.js';
 import {routes,slide,labels,cards,flow,controls,categories,relays} from '../ch3/Flight.js';
 
 const btn=(id,label,style='')=>'<button type="button" class="'+style+'" data-flight="'+id+'">'+label+'</button>';
@@ -152,6 +153,7 @@ export function flightPanel(c){
 
 export class FlightView{
  constructor(root,act){
+  this.relayArt=new ArtGate(['7','2','6-1','6-3','6-5','6-11']);
   this.screen=root.querySelector('#flight-screen');
   let drag=null;
   const place=(chip,bin)=>{
@@ -188,8 +190,10 @@ export class FlightView{
   });
  }
  render(c){
-  if(['files','desk'].includes(c.stage)&&!this.corePreview&&typeof Image!=='undefined'){
-    this.corePreview=new Image();this.corePreview.src='assets/ch34/7.webp';
+  if(['archive','files','desk'].includes(c.stage))this.relayArt.prepare();
+  if(['proof','relay','clear'].includes(c.stage)&&!this.relayArt.ready){
+   this.screen.hidden=false;this.screen.dataset.stage='loading';
+   if(this.relayArt.wait(this.screen.querySelector('.flight-panel'),'RELAY',()=>this.render(c)))return;
   }
   const previous=this.screen.dataset.stage,focus=document.activeElement?.dataset?.flight;
   this.screen.hidden=false;this.screen.dataset.stage=c.stage;

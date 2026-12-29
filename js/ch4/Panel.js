@@ -1,4 +1,4 @@
-import {texts,names,modes,recipients,sent,exposed,result,consent,waves,hurdle} from './Signal.js';
+import {texts,names,modes,recipients,sent,exposed,result,consent,retaining,waves,hurdle} from './Signal.js';
 const btn=(a,t,cls='')=>'<button type="button" data-ping="'+a+'" class="'+cls+'"'+(cls==='on'?' aria-pressed="true"':'')+'>'+t+'</button>';
 const next=(a,t)=>btn(a,t,'next');
 const box=(who,t)=>'<div class="sig-bubble"><b>'+who+'</b>'+t+'</div>';
@@ -15,10 +15,10 @@ function network(c,w,p){
 }
 function field(c,w,p){
  const mates=['KAI','RIN','MIO'];
- const base=c.round===0?(p.leg===0?12:8):0;
+ const base=c.team?[0,4,12][p.leg]:c.round===0?(p.leg===0?12:8):0;
  const ports=w.ports.map((name,i)=>{
   const role=mates.includes(name)?name:null;
-  const label=name+((p.hint||c.assist||c.mioGuide&&c.round===0||(c.laneMap&&c.round===2))&&w.target[p.leg]===i?' ◀':'');
+  const label=name+((p.hint||(!c.team&&c.assist)||c.mioGuide&&c.round===0||((c.team?c.team.mark:c.laneMap)&&c.round===2))&&w.target[p.leg]===i?' ◀':'');
   return {role,label,frame:4*(1+mates.indexOf(role))};
  });
  const grid=Array.from({length:45},(_,i)=>{
@@ -31,7 +31,7 @@ function field(c,w,p){
  }).join('');
  const onMark=p.x===8&&p.y%2===0;
  return '<div class="race-view"><div class="race-grid">'+grid+'</div></div><div class="destinations">'+ports.map(t=>'<b>'+t.label+'</b>').join('')+'</div>'+
- '<div class="baton-cue" role="status">'+(p.paused?'已暫停':onMark?(p.steady?'輔助中 · 可交棒':'等隊友伸手…'):'跑向 RIN 的黃色交棒區')+'</div>';
+ '<div class="baton-cue" role="status">'+(p.paused?'已暫停':onMark?(p.steady?'輔助中 · 可交棒':'等隊友伸手…'):'跑向 '+w.ports[w.target[p.leg]]+' 的黃色交棒區')+'</div>';
 }
 export function panel(c){
  let title='',left='',body='',actions='',channel='PING　/　私人對話';
@@ -43,12 +43,21 @@ export function panel(c){
  body='運動會倒數三天。上次大隊接力練習，RIN 交棒時掉了棒。下課鐘響了，班群跳出一則訊息。「明天還要練嗎？要帶什麼？」<p>回走廊右上方找 RIN。也可以先問 MIO、KAI，或查看左側公布欄。</p>';
  actions=next('go','回到校園走廊');break;
  case 'walk':return '';
+ case 'breakSim':
+ title='模擬已存檔';left=box('MIO','我幫你守著訊號，想繼續就回來。');body='已完成 '+(c.tasks||0)+' / 3';actions=next('resumeSim','繼續模擬')+btn('menu','存檔離開');break;
+ case 'doneSim':
+ channel='SWITCH · 模擬結果';title='三件事都辦好了';left=box('MIO','全班收到集合通知了。')+box('KAI','陪練的事就我們知道。明早見！')+box('RIN','謝謝你把我的心事留在這裡。');body='已完成 3 / 3 · 剩餘 0<br>模擬不會改變先前轉傳的紀錄。回校園找朋友準備，或直接走到南側操場。';actions=next('returnHall','模擬完成，回到走廊');break;
  case 'sideline':
- title='RIN · 接力前';left=box('RIN',trustLine(c));body='從走廊中央往下走，到南側出口前往操場。';actions=btn('reopen','打開 PING 看紀錄')+next('back','回到走廊');break;
+ title='RIN · 接力前';left=box('RIN',trustLine(c));body='從走廊中央往下走，到南側出口前往操場。';actions=(c.team&&!c.team.pace?btn('pace','陪 RIN 練習喊拍子，延長交棒時間'):'')+btn('reopen','打開 PING 看紀錄')+next('back','回到走廊');break;
  case 'kai':case 'board':case 'mio':
  title=({kai:'跑道旁的 KAI',board:'運動會布告欄',mio:'先聽 MIO 怎麼說'})[c.stage];
  left=box(({kai:'KAI',mio:'MIO',board:'五、六年級大隊接力'})[c.stage],({kai:'我明天可以早點到操場。對了，上次有人收回班群照片，我存下來的那張還在耶。來，我陪你練內側交棒，最後一棒可以走中間！',mio:'練習時間可以傳到班群。RIN 那兩句，要分開問她願不願意。我會標出第一棒原本的收件人。',board:'明天早自習在操場集合。帶水壺、穿運動鞋，先練習交棒。記住接棒位置，最後一棒會標出隊友。'})[c.stage]);
- body=c.walking?'從中央走廊往下走到南側出口。':'RIN 在走廊右上方等你。';actions=next('back','回走廊');break;
+ body=c.walking?'從中央走廊往下走到南側出口。':'RIN 在走廊右上方等你。';actions=next('back','回走廊');
+ if(c.team){
+  if(c.stage==='kai'){left=box('KAI','可以幫我收內側的練習欄架嗎？這樣跑到後段就不用再繞路。');if(!c.team.train)actions=btn('train','一起搬開欄架')+actions}
+  if(c.stage==='board')left=box('接棒表','你 → KAI → MIO → RIN。拿著這張表，去右邊找 MIO 標位置。');
+  if(c.stage==='mio'){left=box('MIO',c.laneMap?'有接棒表了！一起貼上指路色帶吧。':'左邊布告欄有接棒表，幫我記下順序，回來一起標位置。');if(c.laneMap&&!c.team.mark)actions=btn('mark','一起標記接棒位置')+actions}
+ }break;
  case 'compose':
  title='陪 RIN 選擇傳給誰';
  left='<p>MIO ↔ RIN　兩人的私訊紀錄</p>'+texts.map((t,i)=>btn('msg'+i,(sent(c).includes(i)?'✓ ':'○ ')+(i===0?'MIO':'RIN')+'　'+t,sent(c).includes(i)?'on':'')).join('')+'<small>'+(c.mode===1?'整頁截圖會帶出所有對話和姓名。':'長按一則訊息直接選取轉傳，輕點可複選。')+'</small>';
@@ -59,7 +68,11 @@ export function panel(c){
  channel='預覽　/　尚未送出';
  left='<p>'+recipients[c.to]+'</p>'+(c.to?(c.mode===1?'<b>截圖 · MIO ↔ RIN　16:08</b>':c.mode===2?'<b>已標明原傳送者的轉傳內容</b>':'<b>RIN 複製的文字</b>')+thread(sent(c),c.mode!==0):thread([0,1,2]));
  body=c.to?'原本只有 MIO 和 RIN。現在「'+recipients[c.to]+'」將收到上面的內容。<p>對方可以另外存下來。想換對象、少傳一句，或先問問看嗎？</p>':'不傳出這段對話。請 MIO 重新寫：「明天早自習請到操場練大隊接力，記得帶水壺！」';
- body+=box('本次分享範圍',consent(c));actions=btn('edit','回去調整')+next('send',c.to?'模擬送出':'請 MIO 另發公告');break;
+ body+=box('本次分享範圍',consent(c));
+ const issues=sent(c).filter(i=>i===2||i===1&&c.to===2);
+ const missing=sent(c).filter(i=>!c.asked.includes(i?'rin':'mio'));
+ const warning=!c.to?'':issues.length?'超出同意範圍 · '+issues.map(i=>names[i]).join('、'):missing.length?'尚未取得同意 · '+missing.map(i=>names[i]).join('、'):'';
+ actions=(warning?'<strong role="alert" class="scope46">'+warning+'</strong>':'')+btn('edit','回去調整')+next('send',c.to?'模擬送出':'請 MIO 另發公告');break;
  case 'after':
  title=c.to?'訊息到了，然後呢？':'公告和私訊分開了';
  channel='PING　/　'+(c.to?recipients[c.to]:'班群 · 新公告');
@@ -69,28 +82,40 @@ export function panel(c){
  case 'switch':{
  const w=waves(c)[c.round],p=c.runner||{x:0,y:2,leg:0};
  title=w.title;channel='運動會　/　大隊接力';
+ if(c.team&&c.round===0&&c.tasks!==1){
+  channel='SWITCH · 已完成 '+(c.tasks||0)+' / 3 · 剩餘 '+(3-(c.tasks||0));
+  title=c.tasks?'留給兩個人的話':'幫忙集合全班';
+  left=c.tasks?box('RIN',texts[2])+box('KAI','陪練沒問題。我只收到時間，其他事等她想說再說。'):box('MIO',texts[0])+box('RIN','我的陪練邀請先別貼出去喔。');
+  body=c.tasks?'把心事留在原對話，不再產生新的副本。':'MIO：幫我單獨貼這一則到班群，好嗎？';
+  actions=next(c.tasks?'keep':'announce',c.tasks?'保留在原對話':'只貼集合公告')+btn('exitSim','存檔退出模擬');break;
+ }
  if(c.round<2){
   channel='SWITCH　/　虛擬訊息模擬　'+(c.round+1)+' / 2';
-  title=c.round?'分開傳遞':'誰先收到？';
+  title=c.team?'替 RIN 約陪練':c.round?'分開傳遞':'誰先收到？';if(c.team)channel='SWITCH · 已完成 1 / 3 · 剩餘 2';
   left='<b>模擬訊息 ｜ '+w.lines[p.leg]+'</b>'+network(c,w,p);
-  body=w.story+'<p>用方向鍵或 WASD 移動信封，避開干擾。收件端亮起時按 E 傳送。</p>';
-  actions=p.paused?next('pause','繼續'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass','傳送')+btn('hint','提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重新定位')+btn('pause','暫停');break;
+  body=w.story+(retaining(c)?'<p>按 E 或「保留」，讓這句話留在原對話。</p>':'<p>用方向鍵或 WASD 移動信封，避開干擾。收件端亮起時按 E 傳送。</p>');
+  actions=p.paused?next('pause','繼續'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass',retaining(c)?'保留':'傳送')+btn('hint','提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重新定位')+btn('pause','暫停');if(c.team)actions+=btn('exitSim','存檔退出模擬');break;
  }
- left='<b>'+sports('10-0','race-icon')+(c.round===0?(p.leg===0?'MIO':'RIN'):'你')+' 持棒 ｜ '+w.lines[p.leg]+'</b>'+field(c,w,p);
+ left='<b>'+sports('10-0','race-icon')+(c.team?['你','KAI','MIO'][p.leg]:c.round===0?(p.leg===0?'MIO':'RIN'):'你')+' 持棒 ｜ '+w.lines[p.leg]+'</b>'+field(c,w,p);
+ if(c.team){
+   title='第 '+(p.leg+1)+' / 3 棒 · 交給 '+w.ports[w.target[p.leg]];
+   w.story='衝刺兩格後走一步。碰撞與搶拍 '+c.faults+' 次 · '+(c.team.train?'內道已清空 ':'')+(c.team.mark?'色帶指路 ':'')+(c.team.pace?'加長交棒時間':'');
+ }
  body=p.paused?'暫停中，進度已保留。':w.story+'<p>方向鍵或 WASD 跑動或換道。進入黃色格，等「現在交棒」亮起再按 E 或點交棒。</p>';
- actions=p.paused?next('pause','繼續跑'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass','交棒')+btn('hint','看提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重跑這一棒')+btn('pause','暫停');break;
+ actions=p.paused?next('pause','繼續跑'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+(c.team?btn('dash',p.cool?'調整步伐':'衝刺 F'):'')+next('pass','交棒')+btn('hint','看提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重跑這一棒')+btn('pause','暫停');break;
  }
  case 'quiet':case 'complete':
  title=c.stage==='quiet'?'運動會當天 · 接力區':'第四章完成';channel='SPORTS DAY　/　大隊接力';
  left=box('RIN · 賽後',trustLine(c))+box('分享前的確認',c.asked.length?'問過 '+c.asked.map(x=>x.toUpperCase()).join('、'):'沒有先詢問')+box('有效同意 · 依送出當時判斷',consent(c))+box('你的選擇',c.to?modes[c.mode]+' · '+sent(c).map(i=>names[i]).join('、')+' → '+recipients[c.to]:'保留原對話')+box('最後的狀態',result(c)+(c.talked?'你也和當事人談過。':''));
- body=finishLine(c)+box('MIO','你願意告訴我，不代表我可以告訴全班。')+box('NULL','照片、位置、遊戲紀錄，還有你說過的話……把它們放在一起，會看見誰？');
+ body=(c.team?box('三棒完成 · '+(c.faults===0?'默契十足':c.faults<4?'穩住節奏':'堅持到底'),'碰撞與搶拍 '+c.faults+' 次，夥伴協助 '+Object.keys(c.team).length+' / 3。'):'')+finishLine(c)+box('MIO','你願意告訴我，不代表我可以告訴全班。')+box('NULL','照片、位置、遊戲紀錄，還有你說過的話……把它們放在一起，會看見誰？');
  actions=c.stage==='quiet'?next('reflect','想想這次的選擇'):btn('replay','重玩第四章')+next('menu','回主選單');break;
  default:throw Error('Unknown communication stage');
  }
  if(['invite','compose','preview','after'].includes(c.stage)){
-  return '<div class="phone-shell ping44"><div class="phone-status"><b>NULL PHONE</b>'+btn('menu','存檔離開')+'</div><div class="phone-conversation-header"><span class="phone-avatar">P</span><b>'+channel+'</b></div><div class="phone-content"><h2 tabindex="-1">'+title+'</h2><div class="phone-thread">'+left+'</div><div class="ping-controls">'+body+'</div><p role="status">'+c.notice+'</p><footer>'+actions+'</footer></div></div>';
+  const preview=c.stage==='preview';
+  return '<div class="phone-shell ping44"><div class="phone-status"><b>NULL PHONE</b>'+btn('menu','存檔離開')+'</div><div class="phone-conversation-header"><span class="phone-avatar">P</span><b>'+channel+'</b></div><div class="phone-content"><h2 tabindex="-1">'+title+'</h2><div class="phone-thread">'+left+'</div><div class="ping-controls">'+body+'</div><p role="status">'+c.notice+'</p>'+(preview?'</div>':'')+'<footer>'+actions+'</footer>'+(preview?'':'</div>')+'</div>';
  }
- return '<header><b>'+(c.stage==='switch'&&c.round===2?'運動會　｜　最後一棒':'04　不能轉傳的那句話')+'</b>'+btn('menu','儲存 · 主選單')+'</header><div class="sig-pair"><aside><div class="sig-channel">'+channel+'</div>'+left+'</aside><article><h2 tabindex="-1">'+title+'</h2>'+body+'<p role="status">'+c.notice+'</p><footer>'+actions+'</footer>'+(c.stage==='switch'&&c.round===2?'':'<small>虛構通訊演練 · 不會傳送真實訊息</small>')+'</article></div>';
+ return '<header><b>'+(c.stage==='switch'&&c.round===2?'運動會　｜　大隊接力':'04　不能轉傳的那句話')+'</b>'+btn('menu','儲存 · 主選單')+'</header><div class="sig-pair"><aside><div class="sig-channel">'+channel+'</div>'+left+'</aside><article><h2 tabindex="-1">'+title+'</h2>'+body+'<p role="status">'+c.notice+'</p><footer>'+actions+'</footer>'+(c.stage==='switch'&&c.round===2?'':'<small>虛構通訊演練 · 不會傳送真實訊息</small>')+'</article></div>';
 }
 
 function trustLine(c){

@@ -1,6 +1,15 @@
 import { CameraController } from '../controllers/CameraController.js?v=v25c1';
 import { DEBUG_MAP } from '../config/DebugConfig.js?v=v25d1';
 
+function syncImageLayer(layer, source) {
+  if (!layer) return;
+  const url = source?.trim() || null;
+  layer.hidden = !url;
+  if (layer.getAttribute('src') === url) return;
+  if (url) layer.src = url;
+  else layer.removeAttribute('src');
+}
+
 export class MapView {
   constructor(root, gameState = null) {
     this.root = root;
@@ -50,8 +59,8 @@ export class MapView {
     this.grid.dataset.mapArt=String(Boolean(mapArt?.baseImage));
     this.grid.dataset.gridVisible=String(mapArt?.gridVisible!==false);
     this.grid.setAttribute('aria-label',`${scene.displayName}，${scene.grid?.width??6} 乘 ${scene.grid?.height??4} 格探索地圖`);
-    if(this.groundLayer){this.groundLayer.hidden=!mapArt?.baseImage;if(this.groundLayer.getAttribute('src')!==(mapArt?.baseImage??''))this.groundLayer.src=mapArt?.baseImage??'';}
-    if(this.objectLayer){this.objectLayer.hidden=!mapArt?.objectImage;if(this.objectLayer.getAttribute('src')!==(mapArt?.objectImage??''))this.objectLayer.src=mapArt?.objectImage??'';}
+    syncImageLayer(this.groundLayer, mapArt?.baseImage);
+    syncImageLayer(this.objectLayer, mapArt?.objectImage);
     this.title.textContent = scene.displayName;
     this.description.textContent = scene.description;
     this.player.style.setProperty('--player-x', position.x);

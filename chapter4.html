@@ -57,7 +57,7 @@
         <p>沿著照片留下的線索，找回被忽略的界線。</p>
         <fieldset class="feedback-settings"><legend>音訊與戰鬥回饋</legend><label><input id="audio-mute" type="checkbox"> 全部靜音</label><label><input id="bgm-mute" type="checkbox"> 背景音樂靜音</label><label><input id="sfx-mute" type="checkbox"> 音效靜音</label><label>背景音樂 <input id="bgm-volume" type="range" min="0" max="100" value="38"></label><label>音效 <input id="sfx-volume" type="range" min="0" max="100" value="18"></label><label><input id="reduced-effects" type="checkbox"> 降低特效</label></fieldset>
       </section>
-      <p class="step-label">v4.5 · 第四章｜運動會大隊接力</p>
+      <p class="step-label">v4.7 · 第四章｜運動會大隊接力</p>
     </section>
     <section id="dialogue-scene" class="dialogue-scene" aria-label="事件對話場景" hidden>
       <header class="scene-header"><span data-dialogue-label>事件對話</span><strong data-scene-name></strong></header>
@@ -248,14 +248,68 @@ const compactPaths={
 function compact(url){return compactPaths[url]??url}
 
 return {compact};})();
+modules["js/core/ArtGate.js"]=(()=>{
+class ArtGate {
+  constructor(files) {
+    this.files = files;
+    this.images = [];
+    this.ready = false;
+  }
+
+  prepare() {
+    if (this.pending) return this.pending;
+    if (typeof Image === 'undefined' || !Image.prototype?.decode) {
+      this.ready = true;
+      return Promise.resolve(true);
+    }
+    this.images = this.files.map(file => {
+      const img = new Image();
+      img.src = 'assets/ch34/' + file + '.webp';
+      return img;
+    });
+    this.pending = Promise.all(this.images.map(img => img.decode())).then(() => {
+      this.ready = true;
+      return true;
+    }).catch(() => {
+      this.pending = null;
+      return false;
+    });
+    return this.pending;
+  }
+
+  wait(container, label, resume) {
+    const pending = this.prepare();
+    if (this.ready) return false;
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = '正在準備' + label + '…';
+    container.replaceChildren(status);
+    pending.then(ok => {
+      if (!status.isConnected || container.closest('[hidden]')) return;
+      if (ok) return resume();
+      status.textContent = label + '載入失敗，請檢查連線。';
+      const retry = document.createElement('button');
+      retry.textContent = '重新載入';
+      retry.onclick = resume;
+      status.append(retry);
+    });
+    return true;
+  }
+}
+
+return {ArtGate};})();
 modules["js/ch4/Signal.js"]=(()=>{
 const texts=['明天早自習到操場練大隊接力，記得帶水壺！','可以幫我問 KAI，願不願意早點到，陪我練交棒嗎？','上次我掉棒，有人一直怪我。我好怕明天又被罵……這件事先別告訴別人，好嗎？'];
 const names=['練習通知','陪練請求','掉棒後的心事'];
 const recipients=['留在原對話','私訊 KAI','班群 · 28 人'];
 const modes=['複製文字','整頁截圖','轉傳原訊息'];
 function begin(){return {stage:'invite',asked:[],mode:0,selected:[0],to:2,notice:'',round:0,tries:0}}
+function teamStart(){return {...begin(),team:{},faults:0}}
 function sent(c){return c.mode===1?[0,1,2]:c.selected}
 function exposed(c){return c.to!==0&&(sent(c).includes(2)||(sent(c).includes(1)&&c.to===2))}
+function retaining(c){
+ return c.stage==='switch'&&c.round===1&&c.runner?.x===8&&c.runner.y===0;
+}
 function consent(c){
  if(!c.to)return '未轉傳私訊，由 MIO 另發公告。';
  return sent(c).map(i=>{
@@ -273,6 +327,11 @@ function result(c){
  return where+' · '+post+known+(c.contacted?(c.to===2?'已請全班刪除。':'已請 KAI 刪除。'):'')+'其他截圖或轉存仍無法確認。';
 }
 function waves(c){
+ if(c.team)return [
+ {lines:['RIN 的陪練邀請'],ports:['留在原對話','KAI','班群'],target:[1],hint:'RIN 只想約 KAI，別附上原因。',story:'RIN：請把陪練時間私下交給 KAI。我想自己跟他說其他的事。'},
+ null,
+ {title:'大隊接力',lines:['起跑','過彎','衝刺'],ports:['MIO','RIN','KAI'],target:[2,0,1],hint:'先換道繞過障礙，再靠近隊友。'}
+ ];
 
  return [
  {title:'第一棒 · 誰先收到？',story:'回到最初的兩人私訊。通知是 MIO 打的，陪練請求是 RIN 回覆的。兩句各自先傳給誰？',lines:['MIO 的練習通知','RIN 的陪練請求'],ports:['班群','MIO','RIN'],target:[2,1],hint:'KAI 是後來想找的人。先看看 RIN 當時正和誰聊天。'},
@@ -287,23 +346,30 @@ function hurdle(c,x,y){
  const leg=c.runner?.leg||0;
  return x===3&&y===2||x===5&&y===(c.round===1?0:3)||
    (leg===1&&x===2&&y===1)||(leg===2&&x===4&&y===4)||
-   (!c.practiced&&c.round===2&&x===6&&y===2);
+   (!c.team?.train&&!c.practiced&&c.round===2&&x===6&&y===2);
 }
 function move(c,a){
  const set=s=>{c.stage=s};
  const pick=(prefix)=>a.startsWith(prefix)&&/^[012]$/.test(a.slice(prefix.length));
  c.notice='';
+ if(c.team&&({kai:'train',mio:'mark',sideline:'pace'})[c.stage]===a){
+   if(a==='mark'&&!c.laneMap)return false;
+   c.team[a]=true;
+   c.notice={train:'KAI 收好了內側欄架，最後一段中線已清空。',mark:'MIO 貼好了色帶，接棒人旁會出現箭頭。',pace:'RIN：一、二、伸手！我會多等你一拍。'}[a];return true;
+ }
  switch(c.stage){
  case 'invite':if(a==='read'){c.read=true;break}if(a!=='go')return false;set('hall');break;
+ case 'breakSim':if(a!=='resumeSim')return false;set('switch');break;
+ case 'doneSim':if(a!=='returnHall')return false;c.walking=true;set('walk');break;
  case 'walk':
   if(a==='track'){c.round=2;set('switch');loadWave(c);break}
-  if(['kai','board','mio','rin'].includes(a)){c.walking=true;set(a==='rin'?'sideline':a);if(a==='kai')c.practiced=true;if(a==='board')c.laneMap=true;break}
+  if(['kai','board','mio','rin'].includes(a)){c.walking=true;set(a==='rin'?'sideline':a);if(a==='kai'&&!c.team)c.practiced=true;if(a==='board')c.laneMap=true;break}
   return false;
  case 'sideline':if(a==='reopen'){set('after');break}if(a!=='back')return false;set('walk');break;
  case 'hall':
   if(!['kai','board','rin','mio'].includes(a))return false;
   if(a==='rin'){set('compose');break}
-  if(a==='kai')c.practiced=true;
+  if(a==='kai'&&!c.team)c.practiced=true;
   if(a==='board')c.laneMap=true;
   if(a==='mio'){c.mioGuide=true;if(!c.asked.includes('mio'))c.asked.push('mio')}
   set(a);break;
@@ -338,29 +404,44 @@ function move(c,a){
   if(a==='talk'&&!c.talked){c.talked=true;c.notice=exposed(c)?c.withdrawn && c.removed?'RIN：謝謝你處理兩份訊息。下次先問我吧。':c.withdrawn?'RIN：還能請 KAI 刪除他存的那份嗎？':c.removed?'RIN：還能把原訊息收回嗎？':'RIN：能幫忙收回，也請存過的人刪除嗎？':'MIO：下次要換收件人，再問我們一次。';break}
   if(a!=='boss')return false;
   c.trust=c.copied?(c.withdrawn&&c.removed&&c.talked?'repair':'hurt'):c.unasked?.length?'unsure':'trusted';
-  if(c.trust==='trusted'||c.trust==='repair')c.laneMap=true;
+  if(c.trust==='trusted'||c.trust==='repair'){if(c.team)c.assist=true;else c.laneMap=true}
   if(c.round===2||c.walking){c.round=2;set('walk');break}
   set('switch');loadWave(c);break;
  case 'switch':{
   if(!c.runner)loadWave(c);
   const p=c.runner,w=waves(c)[c.round];
+  if(c.team&&c.round===0){
+    if(a==='exitSim'){set('breakSim');break}
+    if(!c.tasks){if(a!=='announce')return false;c.tasks=1;break}
+    if(c.tasks===2){if(a!=='keep')return false;c.tasks=3;c.round=2;set('doneSim');break}
+  }
   if(a==='pause'){p.paused=!p.paused;break}
   if(p.paused)return false;
   if(a==='steady'){p.steady=!p.steady;break}
-  if(a==='miss'){c.notice=c.round===2?'還沒接穩！等 RIN 伸手再試。':'訊號還沒同步，等亮起再傳。';break}
+  if(a==='miss'){if(c.team&&c.round===2)c.faults++;c.notice=c.round===2?'還沒接穩！等隊友伸手再試。':retaining(c)?'等亮起後按保留，訊息會留在原對話。':'訊號還沒同步，等亮起再傳。';break}
   if(a==='retry'){Object.assign(p,{x:0,y:2});break}
   if(a==='hint'){p.hint=true;c.notice=w.hint;break}
+  if(a==='dash'&&c.team&&c.round===2){
+    if(p.x===8||p.cool){c.notice='先用方向鍵調整步伐。';break}
+    const end=Math.min(8,p.x+2);
+    while(p.x<end){
+      if(hurdle(c,p.x+1,p.y)){c.faults++;c.notice='前方有欄架，先換道再衝！';break}
+      p.x++;
+    }
+    p.cool=true;break
+  }
   const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[a];
   if(d){
     const x=p.x+d[0],y=p.y+d[1];
-    if(x<0||x>8||y<0||y>4||hurdle(c,x,y)){c.notice=c.round===2?'換條跑道試試。':'訊號被擋住了，試試換一條路。';break}
-    Object.assign(p,{x,y});break;
+    if(x<0||x>8||y<0||y>4||hurdle(c,x,y)){if(c.team&&c.round===2&&hurdle(c,x,y))c.faults++;c.notice=c.round===2?'換條跑道試試。':'訊號被擋住了，試試換一條路。';break}
+    p.cool=false;Object.assign(p,{x,y});break;
   }
   if(a!=='pass')return false;
   c.tries++;
   if(p.x!==8||p.y%2){c.notice=c.round===2?'跑到右側黃色格，再按交棒。':'移到右側收件端，再按傳送。';break}
-  if(p.y!==2*w.target[p.leg]){c.notice='先停一下，還沒交出。'+w.hint;break}
-  if(++p.leg<w.lines.length){Object.assign(p,{x:0,y:2,hint:false});c.notice='傳送成功！換下一則訊息。';break}
+  if(p.y!==2*w.target[p.leg]){c.notice=retaining(c)?'這則訊息另有指定對象。'+w.hint:'先停一下，還沒交出。'+w.hint;break}
+  if(c.team&&c.round===0){c.tasks=2;break}
+  if(++p.leg<w.lines.length){Object.assign(p,{x:0,y:2,hint:false,cool:false});c.notice=c.team?'交棒成功！接手下一棒。':'傳送成功！換下一則訊息。';break}
   if(++c.round===3){set('quiet');break}
   if(c.round===2){set('walk');c.walking=true;c.notice='';break}
   loadWave(c);c.notice='傳送成功！';break;
@@ -371,9 +452,9 @@ function move(c,a){
  return true;
 }
 
-return {texts,names,recipients,modes,begin,sent,exposed,consent,result,waves,hurdle,move};})();
+return {texts,names,recipients,modes,begin,teamStart,sent,exposed,retaining,consent,result,waves,hurdle,move};})();
 modules["js/ch4/Panel.js"]=(()=>{
-const {texts,names,modes,recipients,sent,exposed,result,consent,waves,hurdle}=modules["js/ch4/Signal.js"];
+const {texts,names,modes,recipients,sent,exposed,result,consent,retaining,waves,hurdle}=modules["js/ch4/Signal.js"];
 const btn=(a,t,cls='')=>'<button type="button" data-ping="'+a+'" class="'+cls+'"'+(cls==='on'?' aria-pressed="true"':'')+'>'+t+'</button>';
 const next=(a,t)=>btn(a,t,'next');
 const box=(who,t)=>'<div class="sig-bubble"><b>'+who+'</b>'+t+'</div>';
@@ -390,10 +471,10 @@ function network(c,w,p){
 }
 function field(c,w,p){
  const mates=['KAI','RIN','MIO'];
- const base=c.round===0?(p.leg===0?12:8):0;
+ const base=c.team?[0,4,12][p.leg]:c.round===0?(p.leg===0?12:8):0;
  const ports=w.ports.map((name,i)=>{
   const role=mates.includes(name)?name:null;
-  const label=name+((p.hint||c.assist||c.mioGuide&&c.round===0||(c.laneMap&&c.round===2))&&w.target[p.leg]===i?' ◀':'');
+  const label=name+((p.hint||(!c.team&&c.assist)||c.mioGuide&&c.round===0||((c.team?c.team.mark:c.laneMap)&&c.round===2))&&w.target[p.leg]===i?' ◀':'');
   return {role,label,frame:4*(1+mates.indexOf(role))};
  });
  const grid=Array.from({length:45},(_,i)=>{
@@ -406,7 +487,7 @@ function field(c,w,p){
  }).join('');
  const onMark=p.x===8&&p.y%2===0;
  return '<div class="race-view"><div class="race-grid">'+grid+'</div></div><div class="destinations">'+ports.map(t=>'<b>'+t.label+'</b>').join('')+'</div>'+
- '<div class="baton-cue" role="status">'+(p.paused?'已暫停':onMark?(p.steady?'輔助中 · 可交棒':'等隊友伸手…'):'跑向 RIN 的黃色交棒區')+'</div>';
+ '<div class="baton-cue" role="status">'+(p.paused?'已暫停':onMark?(p.steady?'輔助中 · 可交棒':'等隊友伸手…'):'跑向 '+w.ports[w.target[p.leg]]+' 的黃色交棒區')+'</div>';
 }
 function panel(c){
  let title='',left='',body='',actions='',channel='PING　/　私人對話';
@@ -418,12 +499,21 @@ function panel(c){
  body='運動會倒數三天。上次大隊接力練習，RIN 交棒時掉了棒。下課鐘響了，班群跳出一則訊息。「明天還要練嗎？要帶什麼？」<p>回走廊右上方找 RIN。也可以先問 MIO、KAI，或查看左側公布欄。</p>';
  actions=next('go','回到校園走廊');break;
  case 'walk':return '';
+ case 'breakSim':
+ title='模擬已存檔';left=box('MIO','我幫你守著訊號，想繼續就回來。');body='已完成 '+(c.tasks||0)+' / 3';actions=next('resumeSim','繼續模擬')+btn('menu','存檔離開');break;
+ case 'doneSim':
+ channel='SWITCH · 模擬結果';title='三件事都辦好了';left=box('MIO','全班收到集合通知了。')+box('KAI','陪練的事就我們知道。明早見！')+box('RIN','謝謝你把我的心事留在這裡。');body='已完成 3 / 3 · 剩餘 0<br>模擬不會改變先前轉傳的紀錄。回校園找朋友準備，或直接走到南側操場。';actions=next('returnHall','模擬完成，回到走廊');break;
  case 'sideline':
- title='RIN · 接力前';left=box('RIN',trustLine(c));body='從走廊中央往下走，到南側出口前往操場。';actions=btn('reopen','打開 PING 看紀錄')+next('back','回到走廊');break;
+ title='RIN · 接力前';left=box('RIN',trustLine(c));body='從走廊中央往下走，到南側出口前往操場。';actions=(c.team&&!c.team.pace?btn('pace','陪 RIN 練習喊拍子，延長交棒時間'):'')+btn('reopen','打開 PING 看紀錄')+next('back','回到走廊');break;
  case 'kai':case 'board':case 'mio':
  title=({kai:'跑道旁的 KAI',board:'運動會布告欄',mio:'先聽 MIO 怎麼說'})[c.stage];
  left=box(({kai:'KAI',mio:'MIO',board:'五、六年級大隊接力'})[c.stage],({kai:'我明天可以早點到操場。對了，上次有人收回班群照片，我存下來的那張還在耶。來，我陪你練內側交棒，最後一棒可以走中間！',mio:'練習時間可以傳到班群。RIN 那兩句，要分開問她願不願意。我會標出第一棒原本的收件人。',board:'明天早自習在操場集合。帶水壺、穿運動鞋，先練習交棒。記住接棒位置，最後一棒會標出隊友。'})[c.stage]);
- body=c.walking?'從中央走廊往下走到南側出口。':'RIN 在走廊右上方等你。';actions=next('back','回走廊');break;
+ body=c.walking?'從中央走廊往下走到南側出口。':'RIN 在走廊右上方等你。';actions=next('back','回走廊');
+ if(c.team){
+  if(c.stage==='kai'){left=box('KAI','可以幫我收內側的練習欄架嗎？這樣跑到後段就不用再繞路。');if(!c.team.train)actions=btn('train','一起搬開欄架')+actions}
+  if(c.stage==='board')left=box('接棒表','你 → KAI → MIO → RIN。拿著這張表，去右邊找 MIO 標位置。');
+  if(c.stage==='mio'){left=box('MIO',c.laneMap?'有接棒表了！一起貼上指路色帶吧。':'左邊布告欄有接棒表，幫我記下順序，回來一起標位置。');if(c.laneMap&&!c.team.mark)actions=btn('mark','一起標記接棒位置')+actions}
+ }break;
  case 'compose':
  title='陪 RIN 選擇傳給誰';
  left='<p>MIO ↔ RIN　兩人的私訊紀錄</p>'+texts.map((t,i)=>btn('msg'+i,(sent(c).includes(i)?'✓ ':'○ ')+(i===0?'MIO':'RIN')+'　'+t,sent(c).includes(i)?'on':'')).join('')+'<small>'+(c.mode===1?'整頁截圖會帶出所有對話和姓名。':'長按一則訊息直接選取轉傳，輕點可複選。')+'</small>';
@@ -434,7 +524,11 @@ function panel(c){
  channel='預覽　/　尚未送出';
  left='<p>'+recipients[c.to]+'</p>'+(c.to?(c.mode===1?'<b>截圖 · MIO ↔ RIN　16:08</b>':c.mode===2?'<b>已標明原傳送者的轉傳內容</b>':'<b>RIN 複製的文字</b>')+thread(sent(c),c.mode!==0):thread([0,1,2]));
  body=c.to?'原本只有 MIO 和 RIN。現在「'+recipients[c.to]+'」將收到上面的內容。<p>對方可以另外存下來。想換對象、少傳一句，或先問問看嗎？</p>':'不傳出這段對話。請 MIO 重新寫：「明天早自習請到操場練大隊接力，記得帶水壺！」';
- body+=box('本次分享範圍',consent(c));actions=btn('edit','回去調整')+next('send',c.to?'模擬送出':'請 MIO 另發公告');break;
+ body+=box('本次分享範圍',consent(c));
+ const issues=sent(c).filter(i=>i===2||i===1&&c.to===2);
+ const missing=sent(c).filter(i=>!c.asked.includes(i?'rin':'mio'));
+ const warning=!c.to?'':issues.length?'超出同意範圍 · '+issues.map(i=>names[i]).join('、'):missing.length?'尚未取得同意 · '+missing.map(i=>names[i]).join('、'):'';
+ actions=(warning?'<strong role="alert" class="scope46">'+warning+'</strong>':'')+btn('edit','回去調整')+next('send',c.to?'模擬送出':'請 MIO 另發公告');break;
  case 'after':
  title=c.to?'訊息到了，然後呢？':'公告和私訊分開了';
  channel='PING　/　'+(c.to?recipients[c.to]:'班群 · 新公告');
@@ -444,28 +538,40 @@ function panel(c){
  case 'switch':{
  const w=waves(c)[c.round],p=c.runner||{x:0,y:2,leg:0};
  title=w.title;channel='運動會　/　大隊接力';
+ if(c.team&&c.round===0&&c.tasks!==1){
+  channel='SWITCH · 已完成 '+(c.tasks||0)+' / 3 · 剩餘 '+(3-(c.tasks||0));
+  title=c.tasks?'留給兩個人的話':'幫忙集合全班';
+  left=c.tasks?box('RIN',texts[2])+box('KAI','陪練沒問題。我只收到時間，其他事等她想說再說。'):box('MIO',texts[0])+box('RIN','我的陪練邀請先別貼出去喔。');
+  body=c.tasks?'把心事留在原對話，不再產生新的副本。':'MIO：幫我單獨貼這一則到班群，好嗎？';
+  actions=next(c.tasks?'keep':'announce',c.tasks?'保留在原對話':'只貼集合公告')+btn('exitSim','存檔退出模擬');break;
+ }
  if(c.round<2){
   channel='SWITCH　/　虛擬訊息模擬　'+(c.round+1)+' / 2';
-  title=c.round?'分開傳遞':'誰先收到？';
+  title=c.team?'替 RIN 約陪練':c.round?'分開傳遞':'誰先收到？';if(c.team)channel='SWITCH · 已完成 1 / 3 · 剩餘 2';
   left='<b>模擬訊息 ｜ '+w.lines[p.leg]+'</b>'+network(c,w,p);
-  body=w.story+'<p>用方向鍵或 WASD 移動信封，避開干擾。收件端亮起時按 E 傳送。</p>';
-  actions=p.paused?next('pause','繼續'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass','傳送')+btn('hint','提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重新定位')+btn('pause','暫停');break;
+  body=w.story+(retaining(c)?'<p>按 E 或「保留」，讓這句話留在原對話。</p>':'<p>用方向鍵或 WASD 移動信封，避開干擾。收件端亮起時按 E 傳送。</p>');
+  actions=p.paused?next('pause','繼續'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass',retaining(c)?'保留':'傳送')+btn('hint','提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重新定位')+btn('pause','暫停');if(c.team)actions+=btn('exitSim','存檔退出模擬');break;
  }
- left='<b>'+sports('10-0','race-icon')+(c.round===0?(p.leg===0?'MIO':'RIN'):'你')+' 持棒 ｜ '+w.lines[p.leg]+'</b>'+field(c,w,p);
+ left='<b>'+sports('10-0','race-icon')+(c.team?['你','KAI','MIO'][p.leg]:c.round===0?(p.leg===0?'MIO':'RIN'):'你')+' 持棒 ｜ '+w.lines[p.leg]+'</b>'+field(c,w,p);
+ if(c.team){
+   title='第 '+(p.leg+1)+' / 3 棒 · 交給 '+w.ports[w.target[p.leg]];
+   w.story='衝刺兩格後走一步。碰撞與搶拍 '+c.faults+' 次 · '+(c.team.train?'內道已清空 ':'')+(c.team.mark?'色帶指路 ':'')+(c.team.pace?'加長交棒時間':'');
+ }
  body=p.paused?'暫停中，進度已保留。':w.story+'<p>方向鍵或 WASD 跑動或換道。進入黃色格，等「現在交棒」亮起再按 E 或點交棒。</p>';
- actions=p.paused?next('pause','繼續跑'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass','交棒')+btn('hint','看提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重跑這一棒')+btn('pause','暫停');break;
+ actions=p.paused?next('pause','繼續跑'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+(c.team?btn('dash',p.cool?'調整步伐':'衝刺 F'):'')+next('pass','交棒')+btn('hint','看提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重跑這一棒')+btn('pause','暫停');break;
  }
  case 'quiet':case 'complete':
  title=c.stage==='quiet'?'運動會當天 · 接力區':'第四章完成';channel='SPORTS DAY　/　大隊接力';
  left=box('RIN · 賽後',trustLine(c))+box('分享前的確認',c.asked.length?'問過 '+c.asked.map(x=>x.toUpperCase()).join('、'):'沒有先詢問')+box('有效同意 · 依送出當時判斷',consent(c))+box('你的選擇',c.to?modes[c.mode]+' · '+sent(c).map(i=>names[i]).join('、')+' → '+recipients[c.to]:'保留原對話')+box('最後的狀態',result(c)+(c.talked?'你也和當事人談過。':''));
- body=finishLine(c)+box('MIO','你願意告訴我，不代表我可以告訴全班。')+box('NULL','照片、位置、遊戲紀錄，還有你說過的話……把它們放在一起，會看見誰？');
+ body=(c.team?box('三棒完成 · '+(c.faults===0?'默契十足':c.faults<4?'穩住節奏':'堅持到底'),'碰撞與搶拍 '+c.faults+' 次，夥伴協助 '+Object.keys(c.team).length+' / 3。'):'')+finishLine(c)+box('MIO','你願意告訴我，不代表我可以告訴全班。')+box('NULL','照片、位置、遊戲紀錄，還有你說過的話……把它們放在一起，會看見誰？');
  actions=c.stage==='quiet'?next('reflect','想想這次的選擇'):btn('replay','重玩第四章')+next('menu','回主選單');break;
  default:throw Error('Unknown communication stage');
  }
  if(['invite','compose','preview','after'].includes(c.stage)){
-  return '<div class="phone-shell ping44"><div class="phone-status"><b>NULL PHONE</b>'+btn('menu','存檔離開')+'</div><div class="phone-conversation-header"><span class="phone-avatar">P</span><b>'+channel+'</b></div><div class="phone-content"><h2 tabindex="-1">'+title+'</h2><div class="phone-thread">'+left+'</div><div class="ping-controls">'+body+'</div><p role="status">'+c.notice+'</p><footer>'+actions+'</footer></div></div>';
+  const preview=c.stage==='preview';
+  return '<div class="phone-shell ping44"><div class="phone-status"><b>NULL PHONE</b>'+btn('menu','存檔離開')+'</div><div class="phone-conversation-header"><span class="phone-avatar">P</span><b>'+channel+'</b></div><div class="phone-content"><h2 tabindex="-1">'+title+'</h2><div class="phone-thread">'+left+'</div><div class="ping-controls">'+body+'</div><p role="status">'+c.notice+'</p>'+(preview?'</div>':'')+'<footer>'+actions+'</footer>'+(preview?'':'</div>')+'</div>';
  }
- return '<header><b>'+(c.stage==='switch'&&c.round===2?'運動會　｜　最後一棒':'04　不能轉傳的那句話')+'</b>'+btn('menu','儲存 · 主選單')+'</header><div class="sig-pair"><aside><div class="sig-channel">'+channel+'</div>'+left+'</aside><article><h2 tabindex="-1">'+title+'</h2>'+body+'<p role="status">'+c.notice+'</p><footer>'+actions+'</footer>'+(c.stage==='switch'&&c.round===2?'':'<small>虛構通訊演練 · 不會傳送真實訊息</small>')+'</article></div>';
+ return '<header><b>'+(c.stage==='switch'&&c.round===2?'運動會　｜　大隊接力':'04　不能轉傳的那句話')+'</b>'+btn('menu','儲存 · 主選單')+'</header><div class="sig-pair"><aside><div class="sig-channel">'+channel+'</div>'+left+'</aside><article><h2 tabindex="-1">'+title+'</h2>'+body+'<p role="status">'+c.notice+'</p><footer>'+actions+'</footer>'+(c.stage==='switch'&&c.round===2?'':'<small>虛構通訊演練 · 不會傳送真實訊息</small>')+'</article></div>';
 }
 
 function trustLine(c){
@@ -504,16 +610,21 @@ const isGameMode = (value) => GAME_MODES.includes(value);
 
 return {GAME_MODE,GAME_MODES,isGameMode};})();
 modules["js/ch4/ChapterFour.js"]=(()=>{
-const {begin,move,waves}=modules["js/ch4/Signal.js"];
+const {ArtGate}=modules["js/core/ArtGate.js"];
+const {teamStart,move,waves,retaining}=modules["js/ch4/Signal.js"];
 const {panel}=modules["js/ch4/Panel.js"];
 const {GAME_MODE}=modules["js/core/GameMode.js"];
 class ChapterFour{
  constructor(g){
+  this.trackArt=new ArtGate(['8','9-1','9-2','9-5','9-6','9-13','9-14','9-4','9-7','9-8','9-11','9-12','9-15','10-0','10-1','10-2','10-3','10-4','10-5']);
+  this.finishArt=new ArtGate(['11','9-9']);
+  this.networkArt=new ArtGate(['2']);
   this.g=g;this.screen=g.root.querySelector('#signal-screen');
   g.root.querySelector('#ch4-start').addEventListener('click',()=>this.start());
   globalThis.document?.addEventListener?.('keydown',e=>{
    if(this.screen.hidden||this.screen.dataset.stage!=='switch'||e.ctrlKey||e.altKey||e.metaKey)return;
    const a={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',w:'up',a:'left',s:'down',d:'right',e:'pass',p:'pause'}[e.key.toLowerCase()];
+   if(e.key.toLowerCase()==='f'&&this.progress.round===2&&this.progress.team&&!e.repeat){e.preventDefault();this.act('dash');return}
    if(a){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat||!['pass','pause'].includes(a))this.act(a)}
   },true);
   let touch=null;
@@ -552,7 +663,7 @@ class ChapterFour{
    s.set('quests.ch4_signal',null);s.set('exploration.mapPositions.ch4_school',null);
   }
   s.set('chapter','CH4_SIGNAL');s.set('flags.ch4Complete',false);s.set('flags.ch4ReflectionComplete',false);
-  s.set('activeFlow.reflection',null);s.set('activeFlow.ch4',{...begin(),assist:!!s.get('flags.repairedClue')});g.questManager.start('ch4_signal');this.resume();
+  s.set('activeFlow.reflection',null);s.set('activeFlow.ch4',{...teamStart(),assist:!!s.get('flags.repairedClue')});g.questManager.start('ch4_signal');this.resume();
  }
  resume(){
   clearTimeout(this.cueTimer);
@@ -561,28 +672,35 @@ class ChapterFour{
   if(c.stage==='hall'||c.stage==='walk'){
    const hall=g.data.scenes.find(s=>s.id==='ch4_school');
    hall.entities=hall.entities.filter(e=>e.id!=='ch4_track');
-   hall.description=c.stage==='walk'?'沿中央走廊往下，靠近南側出口按 E 到操場。':'到右上方找 RIN，查看 PING 私訊。';
-   if(c.stage==='walk')this.warmEnding();
+   hall.description=c.stage==='walk'?'南側出口到操場。選做：左上找 KAI、左側看布告欄後找右側 MIO、右上陪 RIN。':'右上找 RIN。選做：左上協助 KAI、左側讀布告欄後找右側 MIO。';
+   if(c.stage==='walk'){this.trackArt.prepare();this.finishArt.prepare()}else this.networkArt.prepare();
    if(c.stage==='walk')hall.entities.push({id:'ch4_track',type:'object',position:{x:15,y:19},displayLabel:'操場 ↓',interaction:{kind:'ch4',role:'track',prompt:'按 E 前往運動會操場'}});
    g.mapManager.enter('ch4_school');return
   }
   if(c.stage==='reflect'){g.startReflection('ch4_reflection');return}
   g.root.dataset.gameMode='signal';g.state.set('mode',GAME_MODE.MENU);g.state.set('playerMovementLocked',true);
+  const sport=c.stage==='switch'&&c.round===2;
+  const gate=sport?this.trackArt:c.stage==='switch'?this.networkArt:['quiet','complete'].includes(c.stage)?this.finishArt:null;
+  if(sport)this.finishArt.prepare();
+  if(gate&&!gate.ready){
+   this.screen.hidden=false;
+   this.screen.dataset.stage='loading';
+   this.screen.dataset.world='other';
+   if(gate.wait(this.screen,sport?'運動會跑道':gate===this.networkArt?'訊息模擬':'結局插圖',()=>this.resume())){
+    this.screen.insertAdjacentHTML('beforeend','<button data-ping="menu">儲存 · 主選單</button>');
+    return;
+   }
+  }
   const same=this.screen.dataset.stage===c.stage;
   const focus=globalThis.document.activeElement?.dataset?.ping;
   this.screen.dataset.world=c.stage==='switch'?(c.round===2?'sport':'network'):'other';this.screen.dataset.stage=c.stage;this.screen.innerHTML=panel(c);this.screen.hidden=false;
   if(c.stage==='after'||c.stage==='compose'&&c.notice)this.screen.querySelector('.ping44 footer')?.scrollIntoView?.({block:'nearest'});
-  if(c.stage==='switch')this.armPass(c.runner);
-  if(c.stage==='switch'&&c.round===2)this.warmEnding();
+  if(c.stage==='switch'&&(!c.team||c.round===2||c.tasks===1))this.armPass(c.runner);
+
   if(!same)this.screen.scrollTop=0;
   if(same&&c.notice)this.screen.querySelector('[role=status]')?.scrollIntoView?.({block:'nearest'});
   const target=same&&focus?this.screen.querySelector('[data-ping="'+focus+'"]'):null;
   (target||this.screen.querySelector('h2'))?.focus?.({preventScroll:true});
- }
- warmEnding(){
-  if(this.ending||typeof Image==='undefined')return;
-  this.anchor=new Image();this.anchor.src='assets/ch34/9-9.webp';
-  this.ending=new Image();this.ending.src='assets/ch34/11.webp';
  }
  armPass(p){
   this.canPass=false;
@@ -592,8 +710,8 @@ class ChapterFour{
    this.canPass=open;
    cue.dataset.open=String(open);
    this.screen.querySelector('.handoff')?.classList.toggle('pass-now',open);
-   cue.textContent=this.screen.dataset.world==='network'?(open?'現在傳送！':'等候同步…'):open?(p.steady?'輔助中 · 可交棒':'現在交棒！'):'等隊友伸手…';
-   if(!p.steady)this.cueTimer=setTimeout(()=>pulse(!open),open?1550:550);
+   cue.textContent=this.screen.dataset.world==='network'?(open?(retaining(this.progress)?'現在保留！':'現在傳送！'):'等候同步…'):open?(p.steady?'輔助中 · 可交棒':'現在交棒！'):'等隊友伸手…';
+   if(!p.steady)this.cueTimer=setTimeout(()=>pulse(!open),open?(this.progress.team?.pace?2550:1550):550);
   };
   pulse(!!p.steady);
  }
@@ -601,6 +719,7 @@ class ChapterFour{
   const c=this.progress,g=this.g;
   if(!c)return;
   if(a==='menu'){clearTimeout(this.cueTimer);this.screen.hidden=true;g.returnToMainMenu();return}
+  if(this.screen.dataset.stage==='loading')return;
   if(a==='replay')return this.start(true);
   const prev=c.stage;
   const before=c.stage==='switch'?{...c.runner}:null;
@@ -611,7 +730,7 @@ class ChapterFour{
    g.state.set('activeFlow.ch4',c);g.questManager.advance('ch4_signal',c.stage);
   }
   this.save(c);this.resume();
-  if(!before||before.paused||c.stage==='walk')return;
+  if(!before||before.paused||c.stage==='walk'||this.screen.dataset.stage==='loading')return;
   const sprite=this.screen.querySelector('.carrier');
   if(a==='pass'&&c.stage==='quiet'){
    if(finish&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
@@ -867,6 +986,7 @@ function outcome(c){
 
 return {routes,directions,labels,slide,path,newFlight,categories,cards,flow,controls,apply,relays,outcome};})();
 modules["js/views/FlightView.js"]=(()=>{
+const {ArtGate}=modules["js/core/ArtGate.js"];
 const {routes,slide,labels,cards,flow,controls,categories,relays}=modules["js/ch3/Flight.js"];
 
 const btn=(id,label,style='')=>'<button type="button" class="'+style+'" data-flight="'+id+'">'+label+'</button>';
@@ -1021,6 +1141,7 @@ function flightPanel(c){
 
 class FlightView{
  constructor(root,act){
+  this.relayArt=new ArtGate(['7','2','6-1','6-3','6-5','6-11']);
   this.screen=root.querySelector('#flight-screen');
   let drag=null;
   const place=(chip,bin)=>{
@@ -1057,8 +1178,10 @@ class FlightView{
   });
  }
  render(c){
-  if(['files','desk'].includes(c.stage)&&!this.corePreview&&typeof Image!=='undefined'){
-    this.corePreview=new Image();this.corePreview.src='assets/ch34/7.webp';
+  if(['archive','files','desk'].includes(c.stage))this.relayArt.prepare();
+  if(['proof','relay','clear'].includes(c.stage)&&!this.relayArt.ready){
+   this.screen.hidden=false;this.screen.dataset.stage='loading';
+   if(this.relayArt.wait(this.screen.querySelector('.flight-panel'),'RELAY',()=>this.render(c)))return;
   }
   const previous=this.screen.dataset.stage,focus=document.activeElement?.dataset?.flight;
   this.screen.hidden=false;this.screen.dataset.stage=c.stage;
@@ -2547,6 +2670,15 @@ modules["js/views/MapView.js"]=(()=>{
 const { CameraController }=modules["js/controllers/CameraController.js"];
 const { DEBUG_MAP }=modules["js/config/DebugConfig.js"];
 
+function syncImageLayer(layer, source) {
+  if (!layer) return;
+  const url = source?.trim() || null;
+  layer.hidden = !url;
+  if (layer.getAttribute('src') === url) return;
+  if (url) layer.src = url;
+  else layer.removeAttribute('src');
+}
+
 class MapView {
   constructor(root, gameState = null) {
     this.root = root;
@@ -2596,8 +2728,8 @@ class MapView {
     this.grid.dataset.mapArt=String(Boolean(mapArt?.baseImage));
     this.grid.dataset.gridVisible=String(mapArt?.gridVisible!==false);
     this.grid.setAttribute('aria-label',`${scene.displayName}，${scene.grid?.width??6} 乘 ${scene.grid?.height??4} 格探索地圖`);
-    if(this.groundLayer){this.groundLayer.hidden=!mapArt?.baseImage;if(this.groundLayer.getAttribute('src')!==(mapArt?.baseImage??''))this.groundLayer.src=mapArt?.baseImage??'';}
-    if(this.objectLayer){this.objectLayer.hidden=!mapArt?.objectImage;if(this.objectLayer.getAttribute('src')!==(mapArt?.objectImage??''))this.objectLayer.src=mapArt?.objectImage??'';}
+    syncImageLayer(this.groundLayer, mapArt?.baseImage);
+    syncImageLayer(this.objectLayer, mapArt?.objectImage);
     this.title.textContent = scene.displayName;
     this.description.textContent = scene.description;
     this.player.style.setProperty('--player-x', position.x);
