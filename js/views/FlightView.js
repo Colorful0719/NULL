@@ -188,6 +188,9 @@ export class FlightView{
   });
  }
  render(c){
+  if(['files','desk'].includes(c.stage)&&!this.corePreview&&typeof Image!=='undefined'){
+    this.corePreview=new Image();this.corePreview.src='assets/ch34/7.webp';
+  }
   const previous=this.screen.dataset.stage,focus=document.activeElement?.dataset?.flight;
   this.screen.hidden=false;this.screen.dataset.stage=c.stage;
   this.screen.dataset.hit=c.lastCut!=null?'cut':c.stage==='proof'&&c.feedback?'miss':'';

@@ -112,3 +112,38 @@
 @media(min-width:761px) and (orientation:landscape) and (min-height:531px){
  #signal-screen[data-stage=switch] .race-view{width:min(100%,calc(157dvh - 280px))}
 }
+
+/* 訊息模擬 */
+#signal-screen[data-world=network]{background:radial-gradient(ellipse at 25% 45%,#24395a,#080a20 77%)}
+#signal-screen[data-world=network] .sig-pair{background:#0a1027;border-color:#7051a3}
+.net45{width:100%;aspect-ratio:9/5;position:relative;border-radius:16px;overflow:hidden;background:linear-gradient(100deg,#0d1f41dd,#21123fbb),url(../assets/ch34/2.webp) center/cover}
+.net45 .race-grid{inset:6% 11% 6% 4%;border:1px solid #65dbf678}
+.net45 .lane-cell{border-color:#6cb2ed55;background:#14264455;display:grid;place-items:center}
+.net45 .lane-cell b{left:108%;top:20%;bottom:auto;background:#194774}
+.net45 .lane-cell:nth-child(18n+9){box-shadow:inset 0 0 0 2px #80dffb;background:#5469cf66}
+.net45 .lane-cell.pass-now{background:#00caaf}
+.net45 i{font-style:normal;line-height:1;font-size:clamp(21px,3.4vw,56px)}
+.noise45{color:#fc91cc;text-shadow:0 0 10px #ff36c9}
+.packet45{color:#f6ffff;text-shadow:0 0 14px cyan;z-index:2}
+#signal-screen .ping44 [data-ping^=msg]{width:91%;align-self:flex-start;border-radius:16px 16px 16px 3px;touch-action:pan-y;user-select:none;-webkit-touch-callout:none}
+#signal-screen .ping44 [data-ping=msg0]{align-self:flex-end;border-radius:16px 16px 3px 16px}
+#signal-screen .ping44 .phone-content{overflow-wrap:anywhere}
+#signal-screen .ping44 .sig-bubble{margin-block:6px}
+@media(max-height:530px){#signal-screen .ping44 .phone-status,#signal-screen .ping44 .phone-conversation-header{padding:3px 10px}#signal-screen .ping44 footer{position:static}}
+
+#signal-screen[data-world=sport] .lane-cell b{left:148%;font-size:clamp(10px,1.1vw,15px);padding:0 2px}
+.finish45{position:fixed;inset:0;margin:auto;width:min(94vw,150vh);box-shadow:0 0 0 100vmax #071222ee;pointer-events:none;z-index:5;animation:raceFade45 1s forwards}
+.finish45 .handoff .carrier{opacity:0}
+.finish45 .handoff .waiting.reach{animation:runOut45 .83s ease-in forwards}
+@keyframes runOut45{0%{transform:translateX(0)}50%{transform:translate(60%,-10%)}100%{transform:translateX(165%)}}
+@keyframes raceFade45{0%,72%{opacity:1}100%{opacity:0}}
+@media(max-width:600px){#signal-screen[data-world=sport] .lane-cell b{left:137%;font-size:9px}}
+
+@media(min-width:761px) and (orientation:landscape) and (min-height:531px){
+ #signal-screen[data-world=network] .net45{width:min(100%,calc(157dvh - 280px));align-self:center}
+}
+#signal-screen .ping44{max-width:calc(100vw - 20px);min-width:0;grid-template-columns:minmax(0,1fr)}
+#signal-screen .ping44 .phone-content{min-width:0;overflow-x:hidden}
+#signal-screen .ping44 footer{flex-wrap:wrap}
+#signal-screen .ping44 :is(button,.sig-bubble){white-space:normal;overflow-wrap:anywhere;min-width:0}
+@media(max-width:520px){#signal-screen .ping44 .phone-content{padding:8px 10px}#signal-screen .ping44 .phone-status{padding:6px 12px}}

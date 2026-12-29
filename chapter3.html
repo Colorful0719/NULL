@@ -256,18 +256,28 @@ const modes=['複製文字','整頁截圖','轉傳原訊息'];
 function begin(){return {stage:'invite',asked:[],mode:0,selected:[0],to:2,notice:'',round:0,tries:0}}
 function sent(c){return c.mode===1?[0,1,2]:c.selected}
 function exposed(c){return c.to!==0&&(sent(c).includes(2)||(sent(c).includes(1)&&c.to===2))}
+function consent(c){
+ if(!c.to)return '未轉傳私訊，由 MIO 另發公告。';
+ return sent(c).map(i=>{
+  const who=i?'rin':'mio';
+  const valid=i===0||i===1&&c.to===1;
+  const status=!c.asked.includes(who)?'未先詢問，未取得同意':!valid?'已詢問，但超出同意範圍':'已取得有效同意';
+  return names[i]+' · '+status+(i===2?'（只限原對話）':i===1?'（只限 KAI）':'');
+ }).join('／');
+}
 function result(c){
  if(!c.to)return 'RIN 保留原本的私訊，MIO 另外發了練習通知。';
  const where=recipients[c.to];
- if(c.withdrawn)return where+'的訊息已收回。'+(c.copied?(c.removed?(c.to===1?'KAI 已回覆刪除副本。':'KAI 回覆已刪除副本，其他人的裝置仍無法確認。'):'KAI 先前存的副本仍在。'):'對方可能已讀過內容。');
- return where+'仍有這份訊息。'+(c.removed?'KAI 已刪除另存的副本。':c.copied?'KAI 還留著一份副本。':'');
+ const post=c.withdrawn?'原訊息已收回，對方可能已讀。':'仍可看到訊息。';
+ const known=c.copied?(c.removed?'KAI 已回覆刪除另存的副本。':'KAI 仍有一份副本。'):'';
+ return where+' · '+post+known+(c.contacted?(c.to===2?'已請全班刪除。':'已請 KAI 刪除。'):'')+'其他截圖或轉存仍無法確認。';
 }
 function waves(c){
 
  return [
  {title:'第一棒 · 誰先收到？',story:'回到最初的兩人私訊。通知是 MIO 打的，陪練請求是 RIN 回覆的。兩句各自先傳給誰？',lines:['MIO 的練習通知','RIN 的陪練請求'],ports:['班群','MIO','RIN'],target:[2,1],hint:'KAI 是後來想找的人。先看看 RIN 當時正和誰聊天。'},
  {title:'第二棒 · 分開傳遞',story:'全班在等練習時間。RIN 說：「只請 KAI 陪我練交棒。掉棒被怪的事，我只跟 MIO 說。」',lines:names,ports:['留在原對話','KAI','班群'],target:[2,1,0],hint:'同意找人陪練，也同意說出害怕的原因嗎？分開看兩句話。'},
- {title:'最後一棒 · 大隊接力',story:'哨音響了！跑到黃色交棒區，把棒子交給下一棒 RIN。'+(c.copied&&!c.removed?' KAI 還有副本，可先請他刪除。':'')+(exposed(c)&&!c.withdrawn?' 原訊息仍在，可先收回。':''),lines:['接力棒'],ports:['MIO','RIN','KAI'],target:[1],hint:'看清楚隊友，RIN 在中間揮手。'}
+ {title:'最後一棒 · 大隊接力',story:'哨音響了！避開欄架，跑進黃色交棒區。等 RIN 伸手，再把棒子交給她。',lines:['接力棒'],ports:['MIO','RIN','KAI'],target:[1],hint:'看清楚隊友，RIN 在中間揮手。'}
  ];
 }
 function loadWave(c){
@@ -286,7 +296,7 @@ function move(c,a){
  switch(c.stage){
  case 'invite':if(a==='read'){c.read=true;break}if(a!=='go')return false;set('hall');break;
  case 'walk':
-  if(a==='track'){set('switch');loadWave(c);break}
+  if(a==='track'){c.round=2;set('switch');loadWave(c);break}
   if(['kai','board','mio','rin'].includes(a)){c.walking=true;set(a==='rin'?'sideline':a);if(a==='kai')c.practiced=true;if(a==='board')c.laneMap=true;break}
   return false;
  case 'sideline':if(a==='reopen'){set('after');break}if(a!=='back')return false;set('walk');break;
@@ -299,6 +309,7 @@ function move(c,a){
   set(a);break;
  case 'kai':case 'board':case 'mio':if(a!=='back')return false;set(c.walking?'walk':'hall');break;
  case 'compose':
+  if(pick('hold')){c.selected=[Number(a.at(-1))];c.mode=2;c.notice='已選這則訊息，請確認收件人再預覽。';break}
   if(['rin','mio'].includes(a)){
    if(!c.asked.includes(a))c.asked.push(a);
    c.notice=a==='rin'?'RIN：陪練那句只給 KAI。被責怪的事，連 KAI 也先不要說。':'MIO：時間和水壺可以提醒全班。RIN 的話要問她。';break
@@ -321,37 +332,38 @@ function move(c,a){
   c.unasked=c.to?['mio','rin'].filter(k=>!c.asked.includes(k)&&(k==='mio'?sent(c).includes(0):sent(c).some(i=>i!==0))):[];
   set('after');break;
  case 'after':
+  if(a==='contact'&&c.to&&!c.contacted){c.contacted=true;c.notice=c.to===1?'已請 KAI 刪除，無法確認是否還有其他副本。':'已在班群請大家刪除副本，無法確認每台裝置。';break}
   if(a==='withdraw'&&c.to&&!c.withdrawn){c.withdrawn=true;c.notice='原貼文已收回。先前看過的人仍可能記得。';break}
   if(a==='remove'&&c.copied&&!c.removed){c.removed=true;c.notice='KAI：我刪掉另存的那一份了。';break}
   if(a==='talk'&&!c.talked){c.talked=true;c.notice=exposed(c)?c.withdrawn && c.removed?'RIN：謝謝你處理兩份訊息。下次先問我吧。':c.withdrawn?'RIN：還能請 KAI 刪除他存的那份嗎？':c.removed?'RIN：還能把原訊息收回嗎？':'RIN：能幫忙收回，也請存過的人刪除嗎？':'MIO：下次要換收件人，再問我們一次。';break}
   if(a!=='boss')return false;
   c.trust=c.copied?(c.withdrawn&&c.removed&&c.talked?'repair':'hurt'):c.unasked?.length?'unsure':'trusted';
   if(c.trust==='trusted'||c.trust==='repair')c.laneMap=true;
-  set('walk');break;
+  if(c.round===2||c.walking){c.round=2;set('walk');break}
+  set('switch');loadWave(c);break;
  case 'switch':{
   if(!c.runner)loadWave(c);
   const p=c.runner,w=waves(c)[c.round];
   if(a==='pause'){p.paused=!p.paused;break}
   if(p.paused)return false;
   if(a==='steady'){p.steady=!p.steady;break}
-  if(a==='miss'){c.notice='還沒接穩！留在這格等下一次亮起，或開啟不計時輔助。';break}
+  if(a==='miss'){c.notice=c.round===2?'還沒接穩！等 RIN 伸手再試。':'訊號還沒同步，等亮起再傳。';break}
   if(a==='retry'){Object.assign(p,{x:0,y:2});break}
   if(a==='hint'){p.hint=true;c.notice=w.hint;break}
-  if(c.round===2&&a==='remove'&&c.copied&&!c.removed){c.removed=true;if(c.withdrawn&&c.talked)c.trust='repair';c.notice='KAI 已刪除自己的副本。';break}
-  if(c.round===2&&a==='withdraw'&&exposed(c)&&!c.withdrawn){c.withdrawn=true;if(c.removed&&c.talked)c.trust='repair';c.notice='已收回。看過的人仍可能記得。';break}
   const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[a];
   if(d){
     const x=p.x+d[0],y=p.y+d[1];
-    if(x<0||x>8||y<0||y>4||hurdle(c,x,y)){c.notice='換條跑道試試。';break}
+    if(x<0||x>8||y<0||y>4||hurdle(c,x,y)){c.notice=c.round===2?'換條跑道試試。':'訊號被擋住了，試試換一條路。';break}
     Object.assign(p,{x,y});break;
   }
   if(a!=='pass')return false;
   c.tries++;
-  if(p.x!==8||p.y%2){c.notice='跑到右側有字母的黃色格，再按交棒。';break}
+  if(p.x!==8||p.y%2){c.notice=c.round===2?'跑到右側黃色格，再按交棒。':'移到右側收件端，再按傳送。';break}
   if(p.y!==2*w.target[p.leg]){c.notice='先停一下，還沒交出。'+w.hint;break}
-  if(++p.leg<w.lines.length){Object.assign(p,{x:0,y:2,hint:false});c.notice='交棒成功！換下一則訊息。';break}
+  if(++p.leg<w.lines.length){Object.assign(p,{x:0,y:2,hint:false});c.notice='傳送成功！換下一則訊息。';break}
   if(++c.round===3){set('quiet');break}
-  loadWave(c);c.notice='交棒成功！';break;
+  if(c.round===2){set('walk');c.walking=true;c.notice='';break}
+  loadWave(c);c.notice='傳送成功！';break;
  }
  case 'quiet':if(a!=='reflect')return false;set('reflect');break;
  default:return false;
@@ -359,9 +371,9 @@ function move(c,a){
  return true;
 }
 
-return {texts,names,recipients,modes,begin,sent,exposed,result,waves,hurdle,move};})();
+return {texts,names,recipients,modes,begin,sent,exposed,consent,result,waves,hurdle,move};})();
 modules["js/ch4/Panel.js"]=(()=>{
-const {texts,names,modes,recipients,sent,exposed,result,waves,hurdle}=modules["js/ch4/Signal.js"];
+const {texts,names,modes,recipients,sent,exposed,result,consent,waves,hurdle}=modules["js/ch4/Signal.js"];
 const btn=(a,t,cls='')=>'<button type="button" data-ping="'+a+'" class="'+cls+'"'+(cls==='on'?' aria-pressed="true"':'')+'>'+t+'</button>';
 const next=(a,t)=>btn(a,t,'next');
 const box=(who,t)=>'<div class="sig-bubble"><b>'+who+'</b>'+t+'</div>';
@@ -369,25 +381,32 @@ const thread=(ids,source=true)=>ids.map(i=>box(source?(i===0?'MIO':'RIN'):'文�
 const select=(items,key,v)=>'<div class="sig-options">'+items.map((x,i)=>btn(key+i,x,i===v?'on':'')).join('')+'</div>';
 const responses=c=>(c.asked.includes('mio')?box('MIO','早自習、操場和水壺可以提醒全班。RIN 的話要問她。'):btn('mio','私訊問 MIO'))+(c.asked.includes('rin')?box('RIN','只跟 KAI 說想請他陪練。被怪的事情，連 KAI 也不要說。'):btn('rin','問問 RIN'));
 const sports=(file,cls,alt='')=>'<img class="'+cls+'" src="assets/ch34/'+file+'.webp" draggable="false" alt="'+alt+'">';
+function network(c,w,p){
+ const nodes=Array.from({length:45},(_,i)=>{
+  const x=i%9,y=Math.floor(i/9),here=x===p.x&&y===p.y,port=x===8&&y%2===0;
+  return '<div class="lane-cell'+(here&&port?' handoff':'')+'">'+(hurdle(c,x,y)?'<i class="noise45">×</i>':here?'<i class="carrier packet45">✉</i>':'')+(port?'<b>'+'ABC'[y/2]+'</b>':'')+'</div>';
+ }).join('');
+ return '<div class="net45"><div class="race-grid">'+nodes+'</div></div><div class="destinations">'+w.ports.map((name,i)=>'<b>'+'ABC'[i]+'　'+name+((p.hint||c.assist||c.mioGuide&&c.round===0)&&w.target[p.leg]===i?' ◀':'')+'</b>').join('')+'</div><div class="baton-cue" role="status">'+(p.paused?'已暫停':'將信封送到右側收件端')+'</div>';
+}
 function field(c,w,p){
  const mates=['KAI','RIN','MIO'];
  const base=c.round===0?(p.leg===0?12:8):0;
  const ports=w.ports.map((name,i)=>{
   const role=mates.includes(name)?name:null;
-  const label='ABC'[i]+'　'+name+((p.hint||c.assist||c.mioGuide&&c.round===0||(c.laneMap&&c.round===2))&&w.target[p.leg]===i?' ◀':'');
+  const label=name+((p.hint||c.assist||c.mioGuide&&c.round===0||(c.laneMap&&c.round===2))&&w.target[p.leg]===i?' ◀':'');
   return {role,label,frame:4*(1+mates.indexOf(role))};
  });
  const grid=Array.from({length:45},(_,i)=>{
   const x=i%9,y=Math.floor(i/9),gate=x===8&&y%2===0,here=p.x===x&&p.y===y;
   const mate=ports[y/2];
   const person=mate?.role?sports('9-'+mate.frame,'waiting ready-run',mate.role)+sports('9-'+(mate.frame+3),'waiting reach',mate.role):'<strong class="group-port">'+(mate?.label.includes('班群')?'群':'私')+'</strong>';
-  const receiver=gate?sports('10-3','zone')+person+'<b>'+'ABC'[y/2]+'</b>':'';
+  const receiver=gate?sports('10-3','zone')+person+'<b>'+mate.role+'</b>':'';
   const player=here?sports('9-'+(base+1),'carrier','持棒跑者')+(gate?sports('9-'+(base+2),'carrier reach','交棒'):''):'';
   return '<div class="lane-cell'+(gate&&here?' handoff':'')+'">'+receiver+player+(hurdle(c,x,y)?sports('10-'+(x===3?1:2),'hurdle','障礙'):'')+'</div>';
  }).join('');
  const onMark=p.x===8&&p.y%2===0;
  return '<div class="race-view"><div class="race-grid">'+grid+'</div></div><div class="destinations">'+ports.map(t=>'<b>'+t.label+'</b>').join('')+'</div>'+
- '<div class="baton-cue" role="status">'+(p.paused?'已暫停':onMark?(p.steady?'輔助中 · 可交棒':'等隊友伸手…'):'跑進 A、B 或 C 交棒區')+'</div>';
+ '<div class="baton-cue" role="status">'+(p.paused?'已暫停':onMark?(p.steady?'輔助中 · 可交棒':'等隊友伸手…'):'跑向 RIN 的黃色交棒區')+'</div>';
 }
 function panel(c){
  let title='',left='',body='',actions='',channel='PING　/　私人對話';
@@ -407,7 +426,7 @@ function panel(c){
  body=c.walking?'從中央走廊往下走到南側出口。':'RIN 在走廊右上方等你。';actions=next('back','回走廊');break;
  case 'compose':
  title='陪 RIN 選擇傳給誰';
- left='<p>MIO ↔ RIN　兩人的私訊紀錄</p>'+texts.map((t,i)=>btn('msg'+i,(sent(c).includes(i)?'✓ ':'○ ')+(i===0?'MIO':'RIN')+'　'+t,sent(c).includes(i)?'on':'')).join('')+'<small>'+(c.mode===1?'整頁截圖會帶出所有對話和姓名。':'點訊息選取或取消，可選多句。')+'</small>';
+ left='<p>MIO ↔ RIN　兩人的私訊紀錄</p>'+texts.map((t,i)=>btn('msg'+i,(sent(c).includes(i)?'✓ ':'○ ')+(i===0?'MIO':'RIN')+'　'+t,sent(c).includes(i)?'on':'')).join('')+'<small>'+(c.mode===1?'整頁截圖會帶出所有對話和姓名。':'長按一則訊息直接選取轉傳，輕點可複選。')+'</small>';
  body=responses(c)+'<h3>怎麼分享？</h3>'+select(modes,'mode',c.mode)+'<h3>讓誰看？</h3>'+select(recipients,'to',c.to);
  actions=next('preview','先看收件畫面');break;
  case 'preview':
@@ -415,23 +434,30 @@ function panel(c){
  channel='預覽　/　尚未送出';
  left='<p>'+recipients[c.to]+'</p>'+(c.to?(c.mode===1?'<b>截圖 · MIO ↔ RIN　16:08</b>':c.mode===2?'<b>已標明原傳送者的轉傳內容</b>':'<b>RIN 複製的文字</b>')+thread(sent(c),c.mode!==0):thread([0,1,2]));
  body=c.to?'原本只有 MIO 和 RIN。現在「'+recipients[c.to]+'」將收到上面的內容。<p>對方可以另外存下來。想換對象、少傳一句，或先問問看嗎？</p>':'不傳出這段對話。請 MIO 重新寫：「明天早自習請到操場練大隊接力，記得帶水壺！」';
- actions=btn('edit','回去調整')+next('send',c.to?'模擬送出':'請 MIO 另發公告');break;
+ body+=box('本次分享範圍',consent(c));actions=btn('edit','回去調整')+next('send',c.to?'模擬送出':'請 MIO 另發公告');break;
  case 'after':
  title=c.to?'訊息到了，然後呢？':'公告和私訊分開了';
  channel='PING　/　'+(c.to?recipients[c.to]:'班群 · 新公告');
- left=(c.to&&!c.withdrawn?thread(sent(c),c.mode!==0):'')+box('收件狀態',result(c))+(c.copied?box('KAI',c.removed?'另存的那份我已經刪掉了。':'我剛剛另外存了一份，要留著嗎？'):'');
+ left=(c.to===1&&!c.copied&&c.contacted?box('KAI','收到，我會刪除留存的內容。'):'')+(c.to&&!c.withdrawn?thread(sent(c),c.mode!==0):'')+box('收件狀態',result(c))+(c.copied?box('KAI',c.removed?'另存的那份我已經刪掉了。':'我剛剛另外存了一份，要留著嗎？'):'');
  body=consequence(c)+(c.unasked.length?'<p>送出前還沒問過 '+c.unasked.map(x=>x.toUpperCase()).join('、')+'。</p>':'')+(c.talked?'<p>你已和當事人談過。</p>':'');
- actions=(!c.talked?btn('talk','和兩人談談'):'')+(c.to&&!c.withdrawn?btn('withdraw','收回貼文'):'')+(c.copied&&!c.removed?btn('remove','請 KAI 刪副本'):'')+next('boss','關閉手機 · 回校園');break;
+ actions=(!c.talked?btn('talk','和兩人談談'):'')+(c.to&&!c.withdrawn?btn('withdraw','收回貼文'):'')+(c.copied&&!c.removed?btn('remove','請 KAI 刪副本'):'')+(c.to&&!c.contacted&&(c.to===2||!c.copied)?btn('contact',c.to===2?'請班群成員刪除副本':'聯絡 KAI 確認刪除'):'')+next('boss',c.walking?'回到校園':'進入 SWITCH · 訊息模擬');break;
  case 'switch':{
  const w=waves(c)[c.round],p=c.runner||{x:0,y:2,leg:0};
- title=w.title;channel='SWITCH　/　接力 '+(c.round+1)+' · 3';
+ title=w.title;channel='運動會　/　大隊接力';
+ if(c.round<2){
+  channel='SWITCH　/　虛擬訊息模擬　'+(c.round+1)+' / 2';
+  title=c.round?'分開傳遞':'誰先收到？';
+  left='<b>模擬訊息 ｜ '+w.lines[p.leg]+'</b>'+network(c,w,p);
+  body=w.story+'<p>用方向鍵或 WASD 移動信封，避開干擾。收件端亮起時按 E 傳送。</p>';
+  actions=p.paused?next('pause','繼續'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass','傳送')+btn('hint','提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重新定位')+btn('pause','暫停');break;
+ }
  left='<b>'+sports('10-0','race-icon')+(c.round===0?(p.leg===0?'MIO':'RIN'):'你')+' 持棒 ｜ '+w.lines[p.leg]+'</b>'+field(c,w,p);
- body=p.paused?'暫停中，進度已保留。':w.story+'<p>方向鍵或 WASD 換道避障。進入黃色格，等「現在交棒」亮起再按 E 或點交棒。</p>';
- actions=p.paused?next('pause','繼續跑'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass','交棒')+btn('hint','看提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重跑這一棒')+btn('pause','暫停')+(c.round===2&&c.copied&&!c.removed?btn('remove','請 KAI 刪副本'):'')+(c.round===2&&exposed(c)&&!c.withdrawn?btn('withdraw','收回訊息'):'');break;
+ body=p.paused?'暫停中，進度已保留。':w.story+'<p>方向鍵或 WASD 跑動或換道。進入黃色格，等「現在交棒」亮起再按 E 或點交棒。</p>';
+ actions=p.paused?next('pause','繼續跑'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+next('pass','交棒')+btn('hint','看提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重跑這一棒')+btn('pause','暫停');break;
  }
  case 'quiet':case 'complete':
  title=c.stage==='quiet'?'運動會當天 · 接力區':'第四章完成';channel='SPORTS DAY　/　大隊接力';
- left=box('RIN · 賽後',trustLine(c))+box('分享前的確認',!c.to?'保留私訊，另外通知全班':c.asked.length?'問過 '+c.asked.map(x=>x.toUpperCase()).join('、'):'沒有先詢問')+box('你的選擇',c.to?modes[c.mode]+' · '+sent(c).map(i=>names[i]).join('、')+' → '+recipients[c.to]:'保留原對話')+box('最後的狀態',result(c)+(c.talked?'你也和當事人談過。':''));
+ left=box('RIN · 賽後',trustLine(c))+box('分享前的確認',c.asked.length?'問過 '+c.asked.map(x=>x.toUpperCase()).join('、'):'沒有先詢問')+box('有效同意 · 依送出當時判斷',consent(c))+box('你的選擇',c.to?modes[c.mode]+' · '+sent(c).map(i=>names[i]).join('、')+' → '+recipients[c.to]:'保留原對話')+box('最後的狀態',result(c)+(c.talked?'你也和當事人談過。':''));
  body=finishLine(c)+box('MIO','你願意告訴我，不代表我可以告訴全班。')+box('NULL','照片、位置、遊戲紀錄，還有你說過的話……把它們放在一起，會看見誰？');
  actions=c.stage==='quiet'?next('reflect','想想這次的選擇'):btn('replay','重玩第四章')+next('menu','回主選單');break;
  default:throw Error('Unknown communication stage');
@@ -439,7 +465,7 @@ function panel(c){
  if(['invite','compose','preview','after'].includes(c.stage)){
   return '<div class="phone-shell ping44"><div class="phone-status"><b>NULL PHONE</b>'+btn('menu','存檔離開')+'</div><div class="phone-conversation-header"><span class="phone-avatar">P</span><b>'+channel+'</b></div><div class="phone-content"><h2 tabindex="-1">'+title+'</h2><div class="phone-thread">'+left+'</div><div class="ping-controls">'+body+'</div><p role="status">'+c.notice+'</p><footer>'+actions+'</footer></div></div>';
  }
- return '<header><b>04　不能轉傳的那句話</b>'+btn('menu','儲存 · 主選單')+'</header><div class="sig-pair"><aside><div class="sig-channel">'+channel+'</div>'+left+'</aside><article><h2 tabindex="-1">'+title+'</h2>'+body+'<p role="status">'+c.notice+'</p><footer>'+actions+'</footer><small>虛構通訊演練 · 不會傳送真實訊息</small></article></div>';
+ return '<header><b>'+(c.stage==='switch'&&c.round===2?'運動會　｜　最後一棒':'04　不能轉傳的那句話')+'</b>'+btn('menu','儲存 · 主選單')+'</header><div class="sig-pair"><aside><div class="sig-channel">'+channel+'</div>'+left+'</aside><article><h2 tabindex="-1">'+title+'</h2>'+body+'<p role="status">'+c.notice+'</p><footer>'+actions+'</footer>'+(c.stage==='switch'&&c.round===2?'':'<small>虛構通訊演練 · 不會傳送真實訊息</small>')+'</article></div>';
 }
 
 function trustLine(c){
@@ -490,7 +516,22 @@ class ChapterFour{
    const a={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',w:'up',a:'left',s:'down',d:'right',e:'pass',p:'pause'}[e.key.toLowerCase()];
    if(a){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat||!['pass','pause'].includes(a))this.act(a)}
   },true);
+  let touch=null;
+  const cancel=()=>{clearTimeout(touch?.timer);touch=null};
+  this.screen.addEventListener('pointerdown',e=>{
+   cancel();
+   const id=e.target.closest('[data-ping]')?.dataset.ping;
+   if(!id?.startsWith('msg')||e.button!==0)return;
+   touch={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+    cancel();this.suppressUntil=performance.now()+420;
+    if(!this.screen.hidden&&this.progress.stage==='compose')this.act('hold'+id.at(-1));
+   },500)};
+  });
+  this.screen.addEventListener('pointermove',e=>{if(touch&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>10)cancel()});
+  for(const type of ['pointerup','pointercancel','pointerleave'])this.screen.addEventListener(type,cancel);
+  this.screen.addEventListener('contextmenu',e=>{if(e.target.closest('[data-ping^=msg]'))e.preventDefault()});
   this.screen.addEventListener('click',e=>{
+   if(e.detail&&performance.now()<this.suppressUntil)return;
    const a=e.target.closest('[data-ping]')?.dataset.ping;
    if(a)this.act(a);
   });
@@ -521,6 +562,7 @@ class ChapterFour{
    const hall=g.data.scenes.find(s=>s.id==='ch4_school');
    hall.entities=hall.entities.filter(e=>e.id!=='ch4_track');
    hall.description=c.stage==='walk'?'沿中央走廊往下，靠近南側出口按 E 到操場。':'到右上方找 RIN，查看 PING 私訊。';
+   if(c.stage==='walk')this.warmEnding();
    if(c.stage==='walk')hall.entities.push({id:'ch4_track',type:'object',position:{x:15,y:19},displayLabel:'操場 ↓',interaction:{kind:'ch4',role:'track',prompt:'按 E 前往運動會操場'}});
    g.mapManager.enter('ch4_school');return
   }
@@ -528,13 +570,19 @@ class ChapterFour{
   g.root.dataset.gameMode='signal';g.state.set('mode',GAME_MODE.MENU);g.state.set('playerMovementLocked',true);
   const same=this.screen.dataset.stage===c.stage;
   const focus=globalThis.document.activeElement?.dataset?.ping;
-  this.screen.dataset.stage=c.stage;this.screen.innerHTML=panel(c);this.screen.hidden=false;
+  this.screen.dataset.world=c.stage==='switch'?(c.round===2?'sport':'network'):'other';this.screen.dataset.stage=c.stage;this.screen.innerHTML=panel(c);this.screen.hidden=false;
   if(c.stage==='after'||c.stage==='compose'&&c.notice)this.screen.querySelector('.ping44 footer')?.scrollIntoView?.({block:'nearest'});
   if(c.stage==='switch')this.armPass(c.runner);
+  if(c.stage==='switch'&&c.round===2)this.warmEnding();
   if(!same)this.screen.scrollTop=0;
   if(same&&c.notice)this.screen.querySelector('[role=status]')?.scrollIntoView?.({block:'nearest'});
   const target=same&&focus?this.screen.querySelector('[data-ping="'+focus+'"]'):null;
   (target||this.screen.querySelector('h2'))?.focus?.({preventScroll:true});
+ }
+ warmEnding(){
+  if(this.ending||typeof Image==='undefined')return;
+  this.anchor=new Image();this.anchor.src='assets/ch34/9-9.webp';
+  this.ending=new Image();this.ending.src='assets/ch34/11.webp';
  }
  armPass(p){
   this.canPass=false;
@@ -544,7 +592,7 @@ class ChapterFour{
    this.canPass=open;
    cue.dataset.open=String(open);
    this.screen.querySelector('.handoff')?.classList.toggle('pass-now',open);
-   cue.textContent=open?(p.steady?'輔助中 · 可交棒':'現在交棒！'):'等隊友伸手…';
+   cue.textContent=this.screen.dataset.world==='network'?(open?'現在傳送！':'等候同步…'):open?(p.steady?'輔助中 · 可交棒':'現在交棒！'):'等隊友伸手…';
    if(!p.steady)this.cueTimer=setTimeout(()=>pulse(!open),open?1550:550);
   };
   pulse(!!p.steady);
@@ -557,17 +605,24 @@ class ChapterFour{
   const prev=c.stage;
   const before=c.stage==='switch'?{...c.runner}:null;
   if(before&&!before.paused&&a==='pass'&&before.x===8&&before.y===2*waves(c)[c.round].target[before.leg]&&!before.steady&&!this.canPass&&this.screen.querySelector('.baton-cue'))a='miss';
+  const finish=before&&c.round===2&&a==='pass'&&!before.paused&&before.x===8&&before.y===2?this.screen.querySelector('.race-view')?.cloneNode?.(true):null;
   if(!move(c,a))return;
   if(prev!==c.stage&&['compose','switch','reflect'].includes(c.stage)){
    g.state.set('activeFlow.ch4',c);g.questManager.advance('ch4_signal',c.stage);
   }
   this.save(c);this.resume();
-  if(!before||before.paused)return;
+  if(!before||before.paused||c.stage==='walk')return;
   const sprite=this.screen.querySelector('.carrier');
-  if(a==='pass'&&(c.notice.startsWith('交棒成功')||c.stage==='quiet')){
+  if(a==='pass'&&c.stage==='quiet'){
+   if(finish&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+    finish.classList.add('finish45');finish.setAttribute('aria-hidden','true');
+    const rin=finish.querySelector('.handoff .waiting.reach');
+    if(rin)rin.src='assets/ch34/9-9.webp';
+    this.screen.append(finish);setTimeout(()=>finish.remove(),1000);
+   }
    const target=this.screen.querySelector('.baton-cue')||this.screen.querySelector('h2');
    target?.insertAdjacentHTML?.('afterbegin','<img class="race-icon" src="assets/ch34/10-4.webp" alt="交棒成功">');
-  }else if(a==='miss'||c.notice.startsWith('換條')){
+  }else if(c.round===2&&(a==='miss'||c.notice.startsWith('換條'))){
    this.screen.querySelector('.baton-cue')?.insertAdjacentHTML?.('afterbegin','<img class="race-icon" src="assets/ch34/10-5.webp" alt="再試一次">');
   }else if(sprite?.animate&&['up','down','left','right'].includes(a)&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
    const cell=sprite.parentNode.getBoundingClientRect(),x=(before.x-c.runner.x)*cell.width,y=(before.y-c.runner.y)*cell.height;
@@ -1002,6 +1057,9 @@ class FlightView{
   });
  }
  render(c){
+  if(['files','desk'].includes(c.stage)&&!this.corePreview&&typeof Image!=='undefined'){
+    this.corePreview=new Image();this.corePreview.src='assets/ch34/7.webp';
+  }
   const previous=this.screen.dataset.stage,focus=document.activeElement?.dataset?.flight;
   this.screen.hidden=false;this.screen.dataset.stage=c.stage;
   this.screen.dataset.hit=c.lastCut!=null?'cut':c.stage==='proof'&&c.feedback?'miss':'';
