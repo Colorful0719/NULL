@@ -28,8 +28,8 @@ export class PhoneView {
   }
 
   bind({ onOpen, onReply, onClose }) { this.onOpen = onOpen; this.onReply = onReply; this.onClose = onClose; }
-  showNotification({app='PING',title='PING · MIO',message='「你今天有空嗎？」'}={}) { if (!this.notification) return;this.notification.querySelector('strong').textContent=title;this.notification.querySelector('small').textContent=message;this.notification.querySelector('.phone-notification-mark').textContent=app==='ECHO'?'E':'P';this.notification.setAttribute('aria-label',`開啟 ${app} 通知`);this.notification.hidden = false; }
-  hideNotification() { if (this.notification) this.notification.hidden = true; }
+  showNotification({app='PING',title='PING · MIO',message='「你今天有空嗎？」'}={}) { if (!this.notification) return;this.notification.querySelector('strong').textContent=title;this.notification.querySelector('small').textContent=message;this.notification.querySelector('.phone-notification-mark').textContent=app==='ECHO'?'E':'P';this.notification.setAttribute('aria-label',`開啟 ${app} 通知`);this.notification.hidden = false;const link=this.root?.querySelector?.('#unread48')??globalThis.document?.querySelector?.('#unread48');if(link){link.hidden=false;link.textContent=app+' 未讀'} }
+  hideNotification() { const link=globalThis.document?.querySelector?.('#unread48');if(link)link.hidden=true; if (this.notification) this.notification.hidden = true; }
   close() { if (this.screen) this.screen.hidden = true; }
 
   handleClick(event) {

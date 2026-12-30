@@ -48,7 +48,7 @@ export class BattleView {
       const buttons=[this.commands.querySelector('[data-counter-slot="first"]'),extra];
       if(plan.slot%2)buttons.reverse();
       buttons.forEach((el,i)=>{
-        el.hidden=false;el.disabled=!model.canAct;el.dataset.battleAction='MASK_'+((plan.slot+i)%3);
+        el.hidden=false;el.disabled=!model.canAct;el.dataset.battleAction=i?'MASK_DECOY':plan.counterId;
         el.querySelector('strong').textContent=i?plan.alternative:plan.counter;
         el.querySelector('small').textContent='選擇對策';
       });

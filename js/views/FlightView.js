@@ -83,7 +83,7 @@ export function flightPanel(c){
   const taken=i=>proof?done.some(k=>relays(c)[k].answer===i):done.includes(i);
   const chips=evidence.map((label,i)=>taken(i)?'':'<button type="button" draggable="true" data-chip="'+i+'" aria-pressed="false">'+icon((proof?[1,3,5]:[0,4,1])[i])+label+'</button>').join('');
   visual='<div class="case-stack">'+(proof?'<b>RELAY　連線 '+(3-done.length)+' / 3</b><meter min="0" max="3" value="'+(3-done.length)+'"></meter>'+relayArt(done,c.lastCut):'<b>待查資料</b>')+chips+'</div>';
-  body=tag('已完成 '+done.length+'／3')+'<p>拖曳'+(proof?'證據到錯誤說法':'卡片到資料夾')+'，或先點卡片再點目標。可自由選順序。</p>';
+  body=tag('已完成 '+done.length+'／3')+(proof?'<details class="route-data48"><summary>查看我的步數流向</summary><p>飛船操作 → 星港航行簿（'+(c.active.book?'保留':'已刪除')+'）</p><p>'+(c.shared?'曾傳到聯賽站 → '+(c.active.league?'仍有副本':'已另行撤下'):'未參賽 → 聯賽站未收到')+'</p><p>模擬操作不會清除本機學習紀錄。</p></details>':'')+'<p>拖曳'+(proof?'證據到錯誤說法':'卡片到資料夾')+'，或先點卡片再點目標。可自由選順序。</p>';
   actions=targets.map((label,i)=>proof&&done.includes(i)?'':'<button type="button" class="case-target" data-bin="'+i+'">'+(proof?icon(11):icon(6+i))+label+'</button>').join('');
   break;
  }

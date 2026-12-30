@@ -27,7 +27,7 @@ function field(c,w,p){
   const person=mate?.role?sports('9-'+mate.frame,'waiting ready-run',mate.role)+sports('9-'+(mate.frame+3),'waiting reach',mate.role):'<strong class="group-port">'+(mate?.label.includes('班群')?'群':'私')+'</strong>';
   const receiver=gate?sports('10-3','zone')+person+'<b>'+mate.role+'</b>':'';
   const player=here?sports('9-'+(base+1),'carrier','持棒跑者')+(gate?sports('9-'+(base+2),'carrier reach','交棒'):''):'';
-  return '<div class="lane-cell'+(gate&&here?' handoff':'')+'">'+receiver+player+(hurdle(c,x,y)?sports('10-'+(x===3?1:2),'hurdle','障礙'):'')+'</div>';
+  return '<div class="lane-cell'+(gate&&here?' handoff':'')+'">'+receiver+player+(hurdle(c,x,y)?'<span class="barrier48" data-barrier="'+x+'-'+y+'">'+sports('10-'+(x===3?1:2),'hurdle','障礙')+'</span>':'')+'</div>';
  }).join('');
  const onMark=p.x===8&&p.y%2===0;
  return '<div class="race-view"><div class="race-grid">'+grid+'</div></div><div class="destinations">'+ports.map(t=>'<b>'+t.label+'</b>').join('')+'</div>'+
@@ -98,10 +98,10 @@ export function panel(c){
  }
  left='<b>'+sports('10-0','race-icon')+(c.team?['你','KAI','MIO'][p.leg]:c.round===0?(p.leg===0?'MIO':'RIN'):'你')+' 持棒 ｜ '+w.lines[p.leg]+'</b>'+field(c,w,p);
  if(c.team){
-   title='第 '+(p.leg+1)+' / 3 棒 · 交給 '+w.ports[w.target[p.leg]];
-   w.story='衝刺兩格後走一步。碰撞與搶拍 '+c.faults+' 次 · '+(c.team.train?'內道已清空 ':'')+(c.team.mark?'色帶指路 ':'')+(c.team.pace?'加長交棒時間':'');
+   title=''+w.lines[p.leg]+' · 第 '+(p.leg+1)+' / 3 棒 · 交給 '+w.ports[w.target[p.leg]];
+   w.story='衝刺兩格後走一步。碰撞與搶拍 '+c.faults+' 次 · '+(c.team.train?'中線後段少一欄 ':'')+(c.team.mark?'色帶指路 ':'')+(c.team.pace?'加長交棒時間':'');
  }
- body=p.paused?'暫停中，進度已保留。':w.story+'<p>方向鍵或 WASD 跑動或換道。進入黃色格，等「現在交棒」亮起再按 E 或點交棒。</p>';
+ body=p.paused?'暫停中，進度已保留。':(c.team?'<progress aria-label="接力進度" max="27" value="'+(9*p.leg+p.x)+'"></progress> ':'')+w.story+'<p>方向鍵或 WASD 跑動或換道。進入黃色格，等「現在交棒」亮起再按 E 或點交棒。</p>';
  actions=p.paused?next('pause','繼續跑'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+(c.team?btn('dash',p.cool?'調整步伐':'衝刺 F'):'')+next('pass','交棒')+btn('hint','看提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重跑這一棒')+btn('pause','暫停');break;
  }
  case 'quiet':case 'complete':

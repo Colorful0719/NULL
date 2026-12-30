@@ -98,15 +98,19 @@ export class MapManager {
     if(this.view.transition)this.view.transition(launch);else launch();
   }
 
+  northFirst(target){
+    return target?.id==='neighborhood_to_ch2_community_event'&&!this.gameState.get('flags.ch2Started')&&!this.gameState.get('flags.ch2OpeningSceneActive')&&!this.gameState.get('flags.ch2TravelToEventAvailable')?'↑ 目前先往北側照片街道，再到學校。':null;
+  }
   interact() {
     if (!this.scene || this.gameState.get('playerMovementLocked') || this.gameState.get('mode') !== GAME_MODE.EXPLORATION) return false;
-    const target = this.currentInteraction ?? this.refreshInteraction();
+    const target = this.refreshInteraction();
     if (!target) return false;
     if (target.source === 'entity') {
       this.roamingNpcs.pause(target.id,this.position);
       const message = this.onInteract?.(target, this.scene);
       if (message) this.view.showMessage?.(message);
     } else if (target.type === 'exit') {
+      if(this.northFirst(target)){this.view.showMessage?.(this.northFirst(target));return true}
       if(this.onExit?.(target,this.scene))return true;
       const conditionMet=this.meetsCondition(target);
       if(conditionMet){const destination=this.resolveDestination(target);const options={position:destination.targetPosition??null,direction:destination.targetDirection??null};this.gameState.set('playerMovementLocked',true);if(this.view.transition)this.view.transition(()=>this.enter(destination.to,options));else this.enter(destination.to,options);}else this.view.showMessage?.(target.lockedMessage??'目前無法進入。');
@@ -130,7 +134,7 @@ export class MapManager {
     if(this.currentInteraction?.interaction?.kind!=='talk'&&this.currentInteraction?.interaction?.requiredFlag&&!this.gameState.get(`flags.${this.currentInteraction.interaction.requiredFlag}`))this.currentInteraction=null;
     this.gameState.set('exploration.interactionTargetId', this.currentInteraction?.id ?? null);
     const destination=this.currentInteraction?.type==='exit'?this.resolveDestination(this.currentInteraction):null;
-    const prompt = this.currentInteraction?.interaction?.prompt ?? destination?.prompt ?? this.currentInteraction?.prompt ?? '';
+    const prompt = this.northFirst(this.currentInteraction) ?? this.currentInteraction?.interaction?.prompt ?? destination?.prompt ?? this.currentInteraction?.prompt ?? '';
     this.view.setInteraction?.(prompt, this.currentInteraction?.id ?? null);
     return this.currentInteraction;
   }

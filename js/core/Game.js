@@ -160,7 +160,15 @@ export class Game {
     this.root.querySelector('#survey-skip')?.addEventListener('click',()=>this.submitSurveyForm({skip:true}));
     this.root.querySelector('#survey-cancel')?.addEventListener('click',()=>this.closeSurveyForm({cancelled:true}));
     this.root.querySelector('#environment-closeup-actions')?.addEventListener('click',(event)=>{const action=event.target.closest('[data-closeup-action]')?.dataset.closeupAction;if(action)this.handleCloseupAction(action);});
-    this.root.querySelector('.guide-menu')?.addEventListener('click',(event)=>{const action=event.target.closest('[data-guide-action]')?.dataset.guideAction;if(action==='controls')this.guidanceManager.openControls();if(action==='journal')this.guidanceManager.openJournal();});
+    this.root.querySelector('.guide-menu')?.addEventListener('click',(event)=>{const action=event.target.closest('[data-guide-action]')?.dataset.guideAction;if(action==='controls')this.guidanceManager.openControls();if(action==='journal')this.guidanceManager.openJournal();
+      if(this.state.get('mode')!==GAME_MODE.EXPLORATION||this.state.get('playerMovementLocked'))return;
+      if(action==='phone')this.phoneManager.open();
+      if(action==='leave'&&window.confirm('儲存目前探索進度並回到標題？下次可選「繼續遊戲」。')){
+        try{
+          if(!this.saveManager.save())return this.mapManager.view.showMessage('無法儲存，請確認其他分頁是否仍在遊玩。');
+          this.returnToMainMenu();
+        }catch{this.mapManager.view.showMessage('儲存失敗，請先確認瀏覽器有可用空間。')}
+      }});
   }
 
   showDevelopmentError(message) {
@@ -773,7 +781,7 @@ export class Game {
     }
 
     syncCh2FinalGuidance(){
-      const keeper=Boolean(this.state.get('flags.ch2FinalPhotoKeeperIntroComplete')),viewed=(this.state.get('flags.ch2FinalViewedFragmentIds')??[]).length,ready=Boolean(this.state.get('flags.ch2FinalNorthConvergenceReady'));const collapsed=Boolean(this.state.get('flags.ch2NullProfileCollapsed'));const objective=collapsed&&!this.state.get('flags.ch2PostBossReflectionComplete')?'和 PHOTO KEEPER 談談。':this.state.get('flags.ch2NullDialogueComplete')?'再靠近看看那個資料輪廓。':ready?'前方似乎有什麼變化。':viewed?'看看散落在這裡的資訊。':keeper?'沿著前方繼續探索。':'和入口附近的 PHOTO KEEPER 談談。';if(collapsed){const quest=this.state.get('quests.ch2_explore_event')??{};this.state.set('quests.ch2_explore_event',{...quest,status:'ACTIVE',stageId:'post_boss_reflection'});}this.state.set('quests.ch1_guidance',{discovered:true,status:'ACTIVE',currentStage:collapsed?'post_boss_reflection':ready?'final_data_convergence':keeper?'explore_final_data_world':'meet_final_photo_keeper',objective,progress:0,maxProgress:1,completed:false});return objective;
+      const keeper=Boolean(this.state.get('flags.ch2FinalPhotoKeeperIntroComplete')),viewed=(this.state.get('flags.ch2FinalViewedFragmentIds')??[]).length,ready=Boolean(this.state.get('flags.ch2FinalNorthConvergenceReady'));const collapsed=Boolean(this.state.get('flags.ch2NullProfileCollapsed'));const objective=collapsed&&!this.state.get('flags.ch2PostBossReflectionComplete')?'和 PHOTO KEEPER 談談。':this.state.get('flags.ch2NullDialogueComplete')?'再靠近看看那個資料輪廓。':ready?'前方似乎有什麼變化。':viewed?'看看散落在這裡的資訊。':keeper?'沿著前方繼續探索。':'和入口附近的 PHOTO KEEPER 談談。';if(collapsed){const quest=this.state.get('quests.ch2_explore_event')??{};this.state.set('quests.ch2_explore_event',{...quest,status:'ACTIVE',stageId:'post_boss_reflection'});}this.state.set('quests.ch1_guidance',{discovered:true,status:'ACTIVE',currentStage:collapsed?'post_boss_reflection':ready?'final_data_convergence':keeper?'explore_final_data_world':'meet_final_photo_keeper',objective,progress:0,maxProgress:1,completed:false});const route=this.root.querySelector('#route48');if(route)route.textContent=objective;return objective;
     }
 
   showCh2FinalEntryCheckpoint(){

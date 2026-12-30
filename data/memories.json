@@ -14,7 +14,7 @@
           "options": [
             {"id": "a", "text": "PLAYER 喜歡什麼遊戲"},
             {"id": "b", "text": "PLAYER 可能居住的環境或位置"},
-            {"id": "c", "text": "PLAYER 的帳號密碼"}
+            {"id": "c", "text": "PLAYER 每天回家的確切時間"}
           ],
           "correct": "b",
           "correctFeedback": "住宅外觀、門牌附近環境、道路與周圍建築，都可能成為辨識生活範圍的線索。",
@@ -36,7 +36,7 @@
           "options": [
             {"id": "a", "text": "PLAYER 曾經出現在特定地點"},
             {"id": "b", "text": "PLAYER 的遊戲紀錄"},
-            {"id": "c", "text": "PLAYER 的登入密碼"}
+            {"id": "c", "text": "PLAYER 每週都會在這裡上課"}
           ],
           "correct": "a",
           "correctFeedback": "照片中的文字、地標、背景，甚至貼文內容，都可能直接暴露所在地點。",
@@ -46,7 +46,7 @@
           "prompt": "除了地點，這張照片還透露了什麼？",
           "options": [
             {"id": "a", "text": "PLAYER 與 PARENT 的關係"},
-            {"id": "b", "text": "PLAYER 的電子郵件密碼"},
+            {"id": "b", "text": "PLAYER 和 PARENT 每天都一起出門"},
             {"id": "c", "text": "PLAYER 的瀏覽器紀錄"}
           ],
           "correct": "a",
@@ -68,8 +68,8 @@
           "prompt": "從這張照片可能推測出什麼？",
           "options": [
             {"id": "a", "text": "PLAYER 與 KAI 可能認識"},
-            {"id": "b", "text": "PLAYER 的銀行帳號"},
-            {"id": "c", "text": "PLAYER 的手機解鎖密碼"}
+            {"id": "b", "text": "PLAYER 和 KAI 一定同班"},
+            {"id": "c", "text": "PLAYER 和 KAI 每週都一起練球"}
           ],
           "correct": "a",
           "correctFeedback": "合照可能暴露社交關係。背景中的體育館、制服、活動與其他學生，也可能讓觀看者推測學校或固定活動。",

@@ -54,7 +54,7 @@ export function move(c,a){
  if(c.team&&({kai:'train',mio:'mark',sideline:'pace'})[c.stage]===a){
    if(a==='mark'&&!c.laneMap)return false;
    c.team[a]=true;
-   c.notice={train:'KAI 收好了內側欄架，最後一段中線已清空。',mark:'MIO 貼好了色帶，接棒人旁會出現箭頭。',pace:'RIN：一、二、伸手！我會多等你一拍。'}[a];return true;
+   c.notice={train:'KAI 收好了內側欄架，中線後段的欄架已搬走，前段仍要換道。',mark:'MIO 貼好了色帶，接棒人旁會出現箭頭。',pace:'RIN：一、二、伸手！我會多等你一拍。'}[a];return true;
  }
  switch(c.stage){
  case 'invite':if(a==='read'){c.read=true;break}if(a!=='go')return false;set('hall');break;
@@ -132,7 +132,7 @@ export function move(c,a){
   const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[a];
   if(d){
     const x=p.x+d[0],y=p.y+d[1];
-    if(x<0||x>8||y<0||y>4||hurdle(c,x,y)){if(c.team&&c.round===2&&hurdle(c,x,y))c.faults++;c.notice=c.round===2?'換條跑道試試。':'訊號被擋住了，試試換一條路。';break}
+    if(x<0||x>8||y<0||y>4||hurdle(c,x,y)){if(c.team&&c.round===2&&hurdle(c,x,y))c.faults++;c.notice=c.round===2?(hurdle(c,x,y)?'碰到條紋欄架，先換道再跑。':'已到跑道邊界，往場內移動。'):'訊號被擋住了，試試換一條路。';break}
     p.cool=false;Object.assign(p,{x,y});break;
   }
   if(a!=='pass')return false;

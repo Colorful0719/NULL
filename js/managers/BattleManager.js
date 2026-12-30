@@ -37,7 +37,7 @@ export class BattleManager {
     }[id];
     if(!info)return {};
     const helper=id==='sharer'||id==='phase_2_exposure'?allies.includes('kai')?'KAI 暫停轉傳':'':photos.length?'RIN 辨識照片':allies.includes('mio')?'MIO 協商界線':'';
-    return {alternative:t.ready&&decoy?decoy:id==='tracker'&&t.ready?['模糊位置','遮蔽時間','遮蔽校徽'][slot]:'',slot,intent:info[0],counter:t.ready?info[1]:'',reason:info[2],helper:!t.assisted&&helper?helper:'',photos};
+    return {counterId:'MASK_'+id+'_'+slot,alternative:t.ready&&decoy?decoy:id==='tracker'&&t.ready?['模糊位置','遮蔽時間','遮蔽校徽'][slot]:'',slot,intent:info[0],counter:t.ready?info[1]:'',reason:info[2],helper:!t.assisted&&helper?helper:'',photos};
   }
   render() { const phaseNumber=this.battle.isBoss?this.battle.enemy.phases.findIndex((phase)=>phase.id===this.battle.bossPhase?.id)+1:0;const ordinal={1:'一',2:'二',3:'三'}[phaseNumber]??phaseNumber;const phaseLabel=this.battle.phase==='PHASE_COMPLETE'?`第${ordinal}階段完成`:LABELS[this.battle.phase];this.view.render({...this.battle,strategy:this.strategy(),hasEvidence:this.battle.isBoss&&this.hasConsentEvidence(),phaseLabel,canAct:this.battle.phase===BATTLE_PHASE.PLAYER&&!this.battle.ended}); }
   act(action) {
@@ -45,8 +45,7 @@ export class BattleManager {
     const b=this.battle,t=b.tactics??={},plan=this.strategy();
     if(action.startsWith('MASK_')){
       if(!plan.counter)return;
-      const chosen=Number(action.at(-1));
-      if(chosen!==plan.slot){
+      if(action!==plan.counterId && action!=='MASK_'+plan.slot){
         if(b.enemy.id==='sharer'){
           t.copies=Math.min(3,(t.copies||0)+1);
           b.clue=t.stopped?'縮小範圍無法移除舊副本。請聯絡收到的人。':'通知靜音了，但照片還在轉傳。先控制能看的人。';
@@ -89,7 +88,7 @@ export class BattleManager {
         if(!ally&&b.phaseLimit==='phase_3_profile'&&this.hasConsentEvidence())t.proved=true;
         if(!ally&&b.enemy.id==='tracker')t.tracking=(plan.slot+1)%3;
         if(!ally&&b.isBoss)t.ready=false;
-        b.clue=(ally?plan.helper:plan.counter)+' · '+plan.reason;
+        b.clue=(ally?plan.helper:plan.counter)+' · '+(b.phaseLimit==='phase_3_profile'&&!ally?'比對成功！背景只能提供線索，不能證明姓名。':plan.reason);
         if(b.phaseLimit==='phase_1_memory'&&!ally)b.clue='已改為私人珍藏，記得詢問其他入鏡的人。';
         if(!ally&&b.phaseLimit==='phase_2_exposure')b.clue='已阻止新轉傳。先前的副本仍可能存在。';
         this.view.addLog(b.clue+'，打斷成功。');

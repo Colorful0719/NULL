@@ -144,7 +144,7 @@
 #flight-screen[data-stage=fly] .flight-grid span{border-color:#9bd8f349}
 #flight-screen:is([data-stage=fly],[data-stage=archive],[data-stage=proof]) article{padding:clamp(12px,1.7vw,22px);background:#101f38}
 .archive-map{position:relative;width:min(100%,calc(130dvh - 115px));aspect-ratio:4/3;background:url(../assets/ch34/5.webp) center/contain no-repeat}
-.archive-map span{position:absolute;transform:translate(-50%,-78%);width:8%;display:grid;place-items:center}
+.archive-map span{position:absolute;transform:translate(-50%,-50%);width:8%;display:grid;place-items:center}
 .archive-map img{width:85%;filter:drop-shadow(0 0 6px #ffcd60)}
 .archive-map b{white-space:nowrap;color:#ffe9a2;background:#122341;padding:2px 8px;border-radius:6px;font-size:14px}
 .room-player{display:block;width:79%;aspect-ratio:78/126;background:url(../assets/compact/art06.webp) 5.97% 12.25% / 1969.23% 812.7%;image-rendering:pixelated;filter:drop-shadow(0 3px 2px #000c)}

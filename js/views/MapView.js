@@ -87,7 +87,7 @@ export class MapView {
     if(scene.puzzleId){ const puzzle=document.createElement('button'); puzzle.type='button'; puzzle.textContent='進行照片檢查'; puzzle.className='puzzle-button'; puzzle.addEventListener('click',()=>onPuzzle(scene.puzzleId)); buttons.unshift(puzzle); }
     this.exits.replaceChildren(...buttons);
   }
-  isEntityVisible(entity){const interaction=entity.interaction??{};const all=(interaction.visibleWhenAllFlags??[]).every((flag)=>this.gameState?.get(`flags.${flag}`));return all&&(!interaction.hiddenUntilFlag||this.gameState?.get(`flags.${interaction.hiddenUntilFlag}`))&&(!interaction.hiddenWhenFlag||!this.gameState?.get(`flags.${interaction.hiddenWhenFlag}`));}
+  isEntityVisible(entity){if(entity.interaction?.kind==='memory'&&!this.gameState?.get('flags.memoryInvestigationUnlocked'))return false;const interaction=entity.interaction??{};const all=(interaction.visibleWhenAllFlags??[]).every((flag)=>this.gameState?.get(`flags.${flag}`));return all&&(!interaction.hiddenUntilFlag||this.gameState?.get(`flags.${interaction.hiddenUntilFlag}`))&&(!interaction.hiddenWhenFlag||!this.gameState?.get(`flags.${interaction.hiddenWhenFlag}`));}
   showPublicPhoto(){return this.gameState?.get('flags.groupPhotoExposed')&&!this.gameState?.get('flags.postDeleted');}
   visibleEntityKey(scene=this.scene){return (scene?.id==='ch2_community_event'&&this.showPublicPhoto()?'photo:':'')+(scene?.entities??[]).filter((entity)=>this.isEntityVisible(entity)).map((entity)=>entity.id).join('|');}
   refreshEntityVisibility(scene=this.scene){
@@ -220,6 +220,23 @@ export class MapView {
     this.interactionPrompt.textContent = visiblePrompt;
     this.interactionPrompt.hidden = !prompt;
     this.interactionPrompt.dataset.targetId = targetId ?? '';
+    const marker=this.root?.querySelector?.('#target48');
+    if(marker&&this.scene){
+      const s=this.scene;
+      const target=[...(s.entities||[]),...(s.triggers||[])].find(e=>e.id===targetId);
+      const north=s.id==='neighborhood'&&!this.gameState?.get('flags.ch2Started')&&!this.gameState?.get('flags.ch2TravelToEventAvailable');
+      const point=north&&(!target||target.id==='neighborhood_to_ch2_community_event')?s.triggers.find(t=>t.id==='neighborhood_to_photo_street')?.position:target?.position;
+      marker.hidden=!point;
+      if(point){
+        const px=Number(this.player?.style?.getPropertyValue?.('--player-x'));
+        const py=Number(this.player?.style?.getPropertyValue?.('--player-y'));
+        const overPlayer=point.x===px&&point.y>=py&&point.y<=py+1;
+        const shift=overPlayer?(point.x<s.grid.width/2?1:-1):0;
+        marker.style.left=(point.x+.5+shift)*100/s.grid.width+'%';
+        marker.style.top=Math.max(0,point.y-1)*100/s.grid.height+'%';
+        marker.textContent=north&&point.y===0?'↑ 照片街道':touchCapable?'互動':'E';
+      }
+    }
     if(this.touchInteract){
       this.touchInteract.textContent=touchLabel;
       this.touchInteract.setAttribute('aria-label',touchLabel);
