@@ -84,6 +84,10 @@ export class BattleManager {
         b.player.statuses=b.player.statuses.filter(s=>!['TRACKED','EXPOSED'].includes(s.id));
         if(!ally&&(b.enemy.id==='sharer'||b.phaseLimit==='phase_2_exposure'))t.stopped=true;
         const amount=ally?10:b.isBoss?14:b.enemy.id==='sharer'?31:34;
+        if(!ally&&b.enemy.id==='tracker'&&b.enemy.hp>amount&&(this.gameState.get('defeatedEnemies')??[]).includes('tracker')&&!t.assisted){
+          t.ready=false;
+          this.view.addLog('TRACKER 切換到新的線索，舊遮罩失效。觀察、覺察或請夥伴協助。');
+        }
         b.enemy.hp=Math.max(b.isBoss?1:0,b.enemy.hp-amount);
         if(!ally&&b.phaseLimit==='phase_3_profile'&&this.hasConsentEvidence())t.proved=true;
         if(!ally&&b.enemy.id==='tracker')t.tracking=(plan.slot+1)%3;

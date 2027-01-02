@@ -126,6 +126,10 @@ export function apply(c,a){
   }break;
  }
  case 'desk':{
+  if(c.page==='port'&&a==='limit'){
+   c.active.alias=false;c.active.notify=false;
+   c.feedback='已關閉提醒並移除代號，獎勵不變。航行簿和聯賽副本需另行處理。';break
+  }
   if(['port','league'].includes(a)){
    c.page=a;if(!c.review.includes(a))c.review.push(a);break;
   }

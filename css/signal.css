@@ -173,3 +173,32 @@
 #unread48[hidden]{display:none!important}
 #map-screen .guide-menu{flex-wrap:wrap}
 @media(max-width:670px){#map-screen .guide-menu button{font-size:12px;padding:5px}}
+
+.core49{background:radial-gradient(circle,#74306c66,#071831aa),url('../assets/ch34/2.webp') center/cover;border:2px solid #6ce1ed;text-align:center;padding:12px;border-radius:12px}
+.core49 span{display:block;font:bold clamp(42px,10vh,116px) monospace;color:#ffbd64;text-shadow:0 0 18px currentColor}
+.core49.layer1 span{color:#ff799a}.core49.layer2 span{color:#6ff3dd}
+#signal-screen[data-stage=boss49] .sig-pair{overflow:auto}
+
+#mini49{position:absolute;top:6px;right:6px;z-index:10;background:#07172be8;border:1px solid #77bed7;color:#fff;padding:4px;border-radius:8px;min-width:44px;min-height:40px}
+#mini49 svg{display:block;width:clamp(76px,10vw,140px);background:#162b3c}
+#mini49 small{color:#ffdc88}
+#mini49[aria-expanded=true] span,#mini49[aria-expanded=false] :is(svg,small){display:none}
+@media(prefers-reduced-motion:no-preference){#map-grid{transition:transform .17s cubic-bezier(.22,.65,.38,1)}}
+@media(prefers-reduced-motion:reduce){#map-grid{transition:none}}
+#battle-screen:not([hidden]){max-height:100dvh;overflow:auto}
+#battle-screen #battle-enemy-art,#battle-screen #battle-player-portrait{object-fit:contain}
+@media(max-width:680px),(max-height:540px){#battle-screen #battle-enemy-art,#battle-screen #battle-player-portrait{max-height:25dvh}#battle-commands{position:sticky;bottom:0;z-index:5;background:#0a192e}#signal-screen[data-stage=boss49] .sig-pair{display:block;overflow-y:auto}#signal-screen[data-stage=boss49] footer{display:flex;flex-wrap:wrap}}
+
+.echo-reach49{border-left:3px solid #37a7ac;padding:.45em .75em;font-size:.94em;line-height:1.5;margin:.45em 0}
+@media(max-width:680px){
+ #battle-screen .battle-main{grid-template-columns:minmax(0,1fr) 29%;gap:4px}
+ #battle-screen .battle-enemy-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(95px,1fr) auto;gap:4px}
+ #battle-screen .battle-stage{grid-area:1/1;min-height:0;min-width:0}
+ #battle-screen .battle-field{padding:2px}
+ #battle-screen #battle-enemy-art{max-width:100%;height:100%;width:100%;max-height:27dvh}
+ #battle-screen .battle-enemy-info{grid-area:2/1;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:5px}
+ #battle-screen .battle-enemy-info :is(p,h2,strong){font-size:12px;line-height:1.25;margin:0}
+ #battle-screen .player-battle-card{min-width:0;padding:4px}
+ #battle-screen .player-battle-card img{width:100%;height:14dvh}
+ #battle-screen .battle-main{min-height:285px}
+}

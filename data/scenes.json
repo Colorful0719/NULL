@@ -854,10 +854,6 @@
         {
           "x": 7,
           "y": 7
-        },
-        {
-          "x": 11,
-          "y": 7
         }
       ],
       "entities": [
@@ -3854,8 +3850,8 @@
             "prompt": "按 E 直接返回家中",
             "to": "home_map",
             "targetPosition": {
-              "x": 8,
-              "y": 13
+              "x": 17,
+              "y": 11
             },
             "targetDirection": "up"
           }

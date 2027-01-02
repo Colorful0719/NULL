@@ -54,7 +54,7 @@ export class BattleView {
       });
     }
     if(model.askFirstUnlocked)this.tip.textContent='證據已連上！選「先詢問」可保留回憶、達成特殊勝利。';
-    if(plan.intent&&!model.askFirstUnlocked)this.tip.textContent=plan.counter?'可用「'+plan.counter+'」打斷行動。':'先觀察，取得一次防護並找出對策。';
+    if(plan.intent&&!model.askFirstUnlocked)this.tip.textContent=plan.counter?'觀察敵人現在的行動，選擇能切斷線索的對策。':'先觀察，取得一次防護並找出對策。';
     if(plan.alternative&&!model.askFirstUnlocked)this.tip.textContent='看敵方預告，選出能阻止這次行動的對策。';
     const battleKey=`${model.enemy.id}:${model.phaseLimit??'normal'}`;if(this.lastBattleKey!==battleKey){this.lastBattleKey=battleKey;this.feedback('battle-enter',{enemyId:model.enemy.id,phaseId:model.bossPhase?.id});}
     if(model.isBoss&&this.lastBossPhase&&this.lastBossPhase!==model.bossPhase?.id)this.feedback('phase-transition',{phaseId:model.bossPhase?.id});

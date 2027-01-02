@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="./css/survey.css?v=ch2closeup1">
   <link rel="stylesheet" href="./css/phone.css?v=ch2phone1">
   <link rel="stylesheet" href="./css/null-boss.css?v=task10master">
-<link rel="stylesheet" href="./css/classroom.css"><link rel="stylesheet" href="./css/flight.css?v=48"><link rel="stylesheet" href="./css/signal.css?v=48"></head>
+<link rel="stylesheet" href="./css/classroom.css"><link rel="stylesheet" href="./css/flight.css?v=48"><link rel="stylesheet" href="./css/signal.css?v=49"></head>
 <body>
   <main id="app" class="app-shell" data-game-mode="menu" aria-live="polite">
     <section id="story-intro" class="story-intro" aria-label="故事介紹" hidden>
@@ -57,7 +57,7 @@
         <p>沿著照片留下的線索，找回被忽略的界線。</p>
         <fieldset class="feedback-settings"><legend>音訊與戰鬥回饋</legend><label><input id="audio-mute" type="checkbox"> 全部靜音</label><label><input id="bgm-mute" type="checkbox"> 背景音樂靜音</label><label><input id="sfx-mute" type="checkbox"> 音效靜音</label><label>背景音樂 <input id="bgm-volume" type="range" min="0" max="100" value="38"></label><label>音效 <input id="sfx-volume" type="range" min="0" max="100" value="18"></label><label><input id="reduced-effects" type="checkbox"> 降低特效</label></fieldset>
       </section>
-      <p class="step-label">v4.8 · 第一至第四章</p>
+      <p class="step-label">v4.9 · 第一至第四章</p>
     </section>
     <section id="dialogue-scene" class="dialogue-scene" aria-label="事件對話場景" hidden>
       <header class="scene-header"><span data-dialogue-label>事件對話</span><strong data-scene-name></strong></header>
@@ -77,7 +77,7 @@
     </section>
     <section id="map-screen" class="map-screen" aria-labelledby="map-title" hidden><div id="route48" aria-live="polite"></div>
       <header class="map-header"><div><p>探索模式</p><h1 id="map-title"></h1></div><p id="map-description"></p></header>
-      <div id="map-viewport" class="map-viewport">
+      <div id="map-viewport" class="map-viewport"><button type="button" id="mini49" aria-label="切換小地圖" aria-expanded="true" onclick="this.setAttribute('aria-expanded',this.getAttribute('aria-expanded')!=='true')"><span>地圖</span><svg viewBox="0 0 120 90" aria-hidden="true"></svg><small></small></button>
       <div id="map-grid" class="map-grid" role="img" aria-label="六乘四格臨時探索地圖">
         <img id="map-ground-layer" class="map-ground-layer" alt="" aria-hidden="true" hidden>
         <img id="map-object-layer" class="map-object-layer" alt="" aria-hidden="true" hidden>
@@ -229,7 +229,7 @@
   <noscript>此遊戲需要啟用 JavaScript。</noscript>
   <script type="module">
 const status=document.querySelector('#data-status'), retry=document.querySelector('#retry-load');
-const url=new URL('./js/classroom48.js?v=2c45d0c0e723e2ad',location.href);
+const url=new URL('./js/classroom48.js?v=9643a6164c700e71',location.href);
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function boot(){
  retry.hidden=true;

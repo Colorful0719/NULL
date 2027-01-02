@@ -186,13 +186,40 @@ export class MapView {
     sprite.style.backgroundSize=`${mapSprite.sheetSize.width*scaleX}px ${mapSprite.sheetSize.height*scaleY}px`;
     sprite.style.backgroundPosition=`-${(originX+column*frameWidth)*scaleX}px -${(originY+row*frameHeight)*scaleY}px`;
   }
+  locator49(p){
+    const m=this.scene,b=this.root.querySelector('#mini49');
+    if(!b?.querySelector||!m?.grid)return;
+    const get=k=>this.gameState?.get(k),flag=k=>get('flags.'+k);
+    const step=get('quests.ch2_explore_event.stageId')||'';
+    const goal={
+     home_map:flag('albumAwaitingParent')?'home_parent':'neighborhood',
+     neighborhood:flag('ch2TravelToEventAvailable')?'ch2_community_event':'photo_street',
+     photo_street:'school_front',school_front:'school_interior',
+     school_interior:flag('talkedTo.kai')?'memory_gallery':'school_kai',
+     memory_gallery:flag('albumRoomUnlocked')?'album_room':!flag('memoryInvestigationUnlocked')||flag('memoryGalleryInvestigated')?'gallery_keeper':null,
+     album_room:flag('albumAwaitingParent')?'memory_gallery':'album_phase1_event',
+     ch2_community_event:step==='go_photo_spot'?'ch2_photo_spot':step==='prepare_to_leave'?'neighborhood':/kai/.test(step)?'ch2_kai':/mio|explore_event_area/.test(step)?'ch2_mio':null,
+     ch2_photo_spot:'ch2_photo_spot_mio',
+     ch3_school:get('activeFlow.ch3.stage')==='find'?'ch3_rin':'ch3_mio',
+     ch4_school:!get('activeFlow.ch4.simPaused')&&get('activeFlow.ch4.stage')==='walk'?'ch4_track':'ch4_rin'
+    }[m.id];
+    const entities=(m.entities||[]).filter(e=>this.isEntityVisible(e));
+    const goalNode=[...entities,...(m.triggers||[])].find(e=>goal&&(e.id===goal||e.to===goal));
+    const t=goalNode?.position,dx=t?t.x-p.x:0,dy=t?t.y-p.y:0;
+    const sx=110/m.grid.width,sy=80/m.grid.height;
+    const dot=(v,color,size)=>'<circle cx="'+(5+(v.x+.5)*sx)+'" cy="'+(5+(v.y+.5)*sy)+'" r="'+size+'" fill="'+color+'"/>';
+    const walls=[...(m.collisionRects||[]),...(m.collisions||[])].map(v=>'<rect x="'+(5+v.x*sx)+'" y="'+(5+v.y*sy)+'" width="'+((v.width||1)*sx)+'" height="'+((v.height||1)*sy)+'" fill="#395775"/>').join('');
+    b.querySelector('svg').innerHTML=walls+entities.map(e=>dot(e.position,'#d9e9ff',1.8)).join('')+(t?dot(t,'#ffcb48',5):'')+dot(p,'#19ffe1',3);
+    b.querySelector('small').textContent=t?'黃點 '+(dx>0?'→':dx<0?'←':'')+(dy>0?'↓':dy<0?'↑':'')+' '+(Math.abs(dx)+Math.abs(dy))+' 格':'綠點是你';
+    b.title='綠點是你，白點為人物與物件，黃點是目標，距離不含繞路';
+  }
   move(position, facing = 'down', {blocked=false}={}) {
     this.player.style.setProperty('--player-x', position.x);
     this.player.style.setProperty('--player-y', position.y);
     this.player.dataset.facing = facing;
     const moved=this.lastPlayerPosition&&(this.lastPlayerPosition.x!==position.x||this.lastPlayerPosition.y!==position.y);
     if(this.playerSprite){const frames=this.playerSprite.directions?.[facing]??this.playerSprite.directions?.down??[];if(moved&&!blocked&&frames.length)this.playerStep=(this.playerStep+1)%frames.length;const frame=frames[this.playerStep%Math.max(frames.length,1)];if(frame)this.applyPlayerFrame(frame);}
-    this.lastPlayerPosition={...position};this.lastPosition={...position};this.camera.follow(position,this.lastGrid);
+    this.locator49(position);this.lastPlayerPosition={...position};this.lastPosition={...position};this.camera.follow(position,this.lastGrid);
     this.root.querySelector('#map-position').textContent = `位置：${position.x + 1}，${position.y + 1}`;
     if(DEBUG_MAP&&this.debugInfo)this.debugInfo.textContent=`Map: ${this.sceneId} · Tile: ${position.x}, ${position.y}`;
   }

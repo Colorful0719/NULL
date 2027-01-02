@@ -139,10 +139,18 @@ async function route() {
   await until(()=>find('#signal-screen').dataset.stage==='quiet','運動會結局')
   await wait(1100)
   check(find('.race-finale').naturalWidth>0,'運動會插圖顯示')
+  ping('final');await until(()=>find('#signal-screen').dataset.stage==='boss49','最終戰')
+  ping('contain');ping('cover');ping('contain')
+  check(signal().guard===0,'最終戰失敗保留接力')
+  ping('resetBoss');ping('cover');ping('exitBoss');ping('final');await load(true)
+  await until(()=>find('#signal-screen').dataset.stage==='boss49','最終戰恢復')
+  check(signal().seals.length===1,'最終戰退出恢復')
+  ping('contain');ping('revoke');check(signal().secured,'阻止三次擴散')
+  await until(()=>find('#signal-screen').dataset.stage==='quiet'&&find('[data-ping=reflect]'),'戰後插圖解碼')
   ping('reflect')
   for(const field of d.querySelectorAll('#reflection-form fieldset')) field.querySelector('input').click()
   click('#reflection-submit');click('#reflection-complete')
   check(state().chapter==='CH4_COMPLETE','第四章反思及結局完成')
 }
-try { await route() } catch(e) { errors.push(String(e.stack||e)) }
+try { await route() } catch(e) { errors.push(String(e)+' '+String(e.stack||'')) }
 await fetch('/result',{method:'POST',body:JSON.stringify({steps,errors,viewport:[frame.clientWidth,frame.clientHeight]})})

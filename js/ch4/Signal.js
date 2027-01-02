@@ -58,9 +58,10 @@ export function move(c,a){
  }
  switch(c.stage){
  case 'invite':if(a==='read'){c.read=true;break}if(a!=='go')return false;set('hall');break;
- case 'breakSim':if(a!=='resumeSim')return false;set('switch');break;
+ case 'breakSim':if(a==='hallPause'){c.simPaused=true;set('walk');break}if(a==='restartSim'){c.tasks=0;loadWave(c);set('switch');break}if(a!=='resumeSim')return false;set('switch');break;
  case 'doneSim':if(a!=='returnHall')return false;c.walking=true;set('walk');break;
  case 'walk':
+  if(c.simPaused&&(a==='track'||a==='rin')){delete c.simPaused;set('breakSim');break}
   if(a==='track'){c.round=2;set('switch');loadWave(c);break}
   if(['kai','board','mio','rin'].includes(a)){c.walking=true;set(a==='rin'?'sideline':a);if(a==='kai'&&!c.team)c.practiced=true;if(a==='board')c.laneMap=true;break}
   return false;
@@ -145,7 +146,37 @@ export function move(c,a){
   if(c.round===2){set('walk');c.walking=true;c.notice='';break}
   loadWave(c);c.notice='傳送成功！';break;
  }
- case 'quiet':if(a!=='reflect')return false;set('reflect');break;
+ case 'quiet':
+  if(c.legacy49&&!c.secured){
+   if(a!=='final')return false;
+   c.guard??=3;c.seals??=[];c.used??=[];c.jam??=c.legacy49.shared?2:c.legacy49.location?1:0;set('boss49');break
+  }
+  if(a!=='reflect')return false;set('reflect');break;
+ case 'boss49':{
+  if(a==='exitBoss'){set('quiet');break}
+  if(a==='resetBoss'){c.guard=3;c.seals=[];c.used=[];c.shield49=false;c.guide49=false;c.jam=c.legacy49.shared?2:c.legacy49.location?1:0;break}
+  if(!c.guard)return false;
+  const slot=['cover','contain','revoke'].indexOf(a);
+  const item={train:0,mark:1,pace:2}[a];
+  if(a==='scan'){c.notice=['鏡頭正在拼合背景。','副本正往班群擴散。','過期權限仍在呼叫。'][c.jam];break}
+  const use=Number.isInteger(item)&&c.team[item===0?'train':item===1?'mark':'pace']&&!c.used.includes(a);
+  if(slot<0&&!use)return false;
+  if(use||slot===c.jam){
+   if(use){
+    c.used.push(a);
+    if(a==='pace')c.guard=Math.min(3,c.guard+1);
+    if(a==='train')c.shield49=true;
+    if(a==='mark')c.guide49=true;
+   }
+   c.seals.push(c.jam);
+   c.notice=['KAI：遮掉背景，不能再拼出住處了！','MIO：我已聯絡持有者，仍可能有未知副本。','RIN：權限關閉了。先前留存的資料還要分開處理。'][c.jam];
+   if(c.seals.length===3){c.secured=true;set('quiet');break}
+  }else{
+   if(c.shield49)c.shield49=false;else c.guard--;c.notice=['追蹤鏡從背景找到路牌。','複製蟲把截圖分到更多裝置。','回聲塔又送出一次請求。'][c.jam];
+  }
+  do{c.jam=(c.jam+1)%3}while(c.seals.includes(c.jam));
+  break;
+ }
  default:return false;
  }
  return true;

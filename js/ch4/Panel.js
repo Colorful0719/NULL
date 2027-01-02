@@ -44,7 +44,7 @@ export function panel(c){
  actions=next('go','回到校園走廊');break;
  case 'walk':return '';
  case 'breakSim':
- title='模擬已存檔';left=box('MIO','我幫你守著訊號，想繼續就回來。');body='已完成 '+(c.tasks||0)+' / 3';actions=next('resumeSim','繼續模擬')+btn('menu','存檔離開');break;
+ title='模擬已存檔';left=box('MIO','我幫你守著訊號，想繼續就回來。');body='已完成 '+(c.tasks||0)+' / 3';actions=next('resumeSim','繼續模擬')+btn('restartSim','重試模擬')+btn('hallPause','回走廊 · 找 RIN 續玩')+btn('menu','存檔離開');break;
  case 'doneSim':
  channel='SWITCH · 模擬結果';title='三件事都辦好了';left=box('MIO','全班收到集合通知了。')+box('KAI','陪練的事就我們知道。明早見！')+box('RIN','謝謝你把我的心事留在這裡。');body='已完成 3 / 3 · 剩餘 0<br>模擬不會改變先前轉傳的紀錄。回校園找朋友準備，或直接走到南側操場。';actions=next('returnHall','模擬完成，回到走廊');break;
  case 'sideline':
@@ -104,11 +104,24 @@ export function panel(c){
  body=p.paused?'暫停中，進度已保留。':(c.team?'<progress aria-label="接力進度" max="27" value="'+(9*p.leg+p.x)+'"></progress> ':'')+w.story+'<p>方向鍵或 WASD 跑動或換道。進入黃色格，等「現在交棒」亮起再按 E 或點交棒。</p>';
  actions=p.paused?next('pause','繼續跑'):btn('left','←')+btn('up','↑')+btn('down','↓')+btn('right','→')+(c.team?btn('dash',p.cool?'調整步伐':'衝刺 F'):'')+next('pass','交棒')+btn('hint','看提示')+btn('steady',p.steady?'恢復計時':'不計時輔助')+btn('retry','重跑這一棒')+btn('pause','暫停');break;
  }
+ case 'boss49':{
+ const history=c.legacy49,notes=[
+ history.chapters?.[0]?(history.asked?'你曾先問過照片當事人。':'照片分享前，還能再問問入鏡的人。'):'家裡的照片也可能拍進地址。',
+ history.chapters?.[1]?(history.location?'活動貼文曾標示當下位置。':'活動照片沒有標示精確即時位置。'):'轉發出去的照片可能另有副本。',
+ history.chapters?.[2]?(history.league?'聯賽站仍留著成績。':history.shared?'你另行撤下了聯賽成績。':'你沒有傳送聯賽成績。'):'撤權不會自動清除舊紀錄。'];
+ channel='SWITCH · 賽後防衛戰　'+c.seals.length+' / 3';
+ title=c.guard?'殘影核心 · ' +['追蹤鏡','複製蟲','回聲塔'][c.jam]:'防線暫時中斷';
+ left='<div class="core49 layer'+c.jam+'"><span>'+['◎','▣','◉'][c.jam]+'</span><strong>護盾 '+c.guard+' / 3'+(c.shield49?' ＋ 擋板':'')+'</strong></div>'+box('前章線索',notes[c.jam])+(c.guide49?box('MIO',['檢查畫面邊角的環境資訊。','想想怎樣讓副本不再送出。','看看誰仍有讀取的權限。'][c.jam]):'');
+ body=c.guard?box('RIN','運動會影片被捲進模擬器了！'+['校門後的路牌越來越清楚。','一個檔案變成了四個。','關掉畫面，定位請求又亮了。'][c.jam])+'<p>每次行動後敵人會換招。可觀察，或用夥伴道具擋下一招。</p>':'已保留接力成績。重新挑戰時，護盾和道具會補滿。';
+ actions=(c.guard?btn('scan','觀察')+btn('cover','遮蔽背景')+btn('contain','攔截轉傳')+btn('revoke','撤銷權限')+['train','mark','pace'].map((k,i)=>c.team[k]&&!c.used.includes(k)?btn(k,['KAI 擋板 · 擋一次失誤','MIO 導引帶 · 顯示線索','RIN 節拍器 · 補盾'][i]):'').join(''):'')+btn('resetBoss','重新挑戰')+btn('exitBoss','返回會場');
+ break;
+ }
  case 'quiet':case 'complete':
  title=c.stage==='quiet'?'運動會當天 · 接力區':'第四章完成';channel='SPORTS DAY　/　大隊接力';
  left=box('RIN · 賽後',trustLine(c))+box('分享前的確認',c.asked.length?'問過 '+c.asked.map(x=>x.toUpperCase()).join('、'):'沒有先詢問')+box('有效同意 · 依送出當時判斷',consent(c))+box('你的選擇',c.to?modes[c.mode]+' · '+sent(c).map(i=>names[i]).join('、')+' → '+recipients[c.to]:'保留原對話')+box('最後的狀態',result(c)+(c.talked?'你也和當事人談過。':''));
  body=(c.team?box('三棒完成 · '+(c.faults===0?'默契十足':c.faults<4?'穩住節奏':'堅持到底'),'碰撞與搶拍 '+c.faults+' 次，夥伴協助 '+Object.keys(c.team).length+' / 3。'):'')+finishLine(c)+box('MIO','你願意告訴我，不代表我可以告訴全班。')+box('NULL','照片、位置、遊戲紀錄，還有你說過的話……把它們放在一起，會看見誰？');
- actions=c.stage==='quiet'?next('reflect','想想這次的選擇'):btn('replay','重玩第四章')+next('menu','回主選單');break;
+ if(c.secured)left=box('守住三條防線','已停止模擬中的拼圖、轉傳和追蹤。現實裡仍須確認對方同意，並聯絡持有副本的人。')+left;
+ actions=c.stage==='quiet'?(c.legacy49&&!c.secured?next('final',c.seals?'繼續防衛戰':'保護運動會影片 · 進入 SWITCH'):next('reflect','想想這次的選擇')):btn('replay','重玩第四章')+next('menu','回主選單');break;
  default:throw Error('Unknown communication stage');
  }
  if(['invite','compose','preview','after'].includes(c.stage)){

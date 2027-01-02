@@ -95,7 +95,7 @@ export function flightPanel(c){
   visual='<div class="case-stack"><b>資料去向　'+c.review.length+'／2</b>'+tab('port','01　星港航行簿')+tab('league','02　聯賽站')+'<p>蒐集 · 移動時數步數<br>儲存 · 寫入航行簿<br>使用 · 比對是否最短送達<br>傳遞 · '+(c.shared?'已送聯賽站':'未參賽，沒有送出')+'</p></div>';
   if(port){
     body=row('航行簿',c.active.book?c.port+'港 · '+c.legs.join(' + ')+' 步':'已刪除')+row('代號',c.active.alias?'小彗星':c.gold?'已移除':'未提供')+row('定位',c.gps?'一次定位已到期':'從未允許')+row('通知',c.active.notify?'允許中':c.notify?'已撤回':'從未允許');
-    actions=remove('notify','關閉通知')+remove('alias','移除代號')+remove('book','刪除航行簿');
+    actions=(c.active.notify&&c.active.alias?btn('limit','只留配送紀錄 · 關閉通知及移除代號'):'')+remove('notify','關閉通知')+remove('alias','移除代號')+remove('book','刪除航行簿');
   }else{
     body=row('本站成績',c.active.league?steps:c.shared?'已撤下':'未收到')+'<p>'+(c.shared?'聯賽站獨立保存成績。撤下不會清掉別人已存的截圖。':'這局只在星港處理步數。MIO 參賽後，聯賽站另存成績，得另外申請撤下。')+'</p>';
     actions=remove('league','請聯賽站撤下成績');

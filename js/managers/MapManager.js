@@ -145,6 +145,7 @@ export class MapManager {
   meetsCondition(target){const single=!target.condition||this.gameState.get(`flags.${target.condition.flag}`)===target.condition.equals;const anyFlags=target.requiredAnyFlags??[];return single&&(!anyFlags.length||anyFlags.some((flag)=>this.gameState.get(`flags.${flag}`)));}
   resolveDestination(target){
     const alternate=target.destinationWhen;
+    if(target.id==='album_room_to_gallery'&&alternate&&!this.gameState.get('flags.albumParentPostBattleComplete')&&(this.gameState.get('flags.albumPhase3Complete')||this.gameState.get('flags.albumBattleComplete')||this.gameState.get('defeatedBosses')?.includes('album')))return {...target,...alternate};
     if(alternate&&this.gameState.get(`flags.${alternate.flag}`)===alternate.equals)return {...target,...alternate};
     return target;
   }

@@ -51,7 +51,13 @@ export class ChapterFour{
    s.set('quests.ch4_signal',null);s.set('exploration.mapPositions.ch4_school',null);
   }
   s.set('chapter','CH4_SIGNAL');s.set('flags.ch4Complete',false);s.set('flags.ch4ReflectionComplete',false);
-  s.set('activeFlow.reflection',null);s.set('activeFlow.ch4',{...teamStart(),assist:!!s.get('flags.repairedClue')});g.questManager.start('ch4_signal');this.resume();
+  s.set('activeFlow.reflection',null);s.set('activeFlow.ch4',{...teamStart(),legacy49:{
+    asked:!!s.get('flags.photo_choice_ask_first'),
+    location:(s.get('echo.posts')||[]).some(p=>p.location==='CURRENT_LOCATION'),
+    league:!!s.get('activeFlow.ch3.active.league'),
+    shared:!!s.get('activeFlow.ch3.shared'),
+    chapters:[!!s.get('flags.ch1Complete'),!!s.get('echo.posts')?.length,!!s.get('activeFlow.ch3')]
+   },assist:!!s.get('flags.repairedClue')});g.questManager.start('ch4_signal');this.resume();
  }
  resume(){
   clearTimeout(this.cueTimer);
@@ -60,16 +66,16 @@ export class ChapterFour{
   if(c.stage==='hall'||c.stage==='walk'){
    const hall=g.data.scenes.find(s=>s.id==='ch4_school');
    hall.entities=hall.entities.filter(e=>e.id!=='ch4_track');
-   hall.description=c.stage==='walk'?'南側出口到操場。選做：左上找 KAI、左側看布告欄後找右側 MIO、右上陪 RIN。':'右上找 RIN。選做：左上協助 KAI、左側讀布告欄後找右側 MIO。';
+   hall.description=c.simPaused?'右上方找 RIN 接續模擬，或先陪其他夥伴準備。':c.stage==='walk'?'南側出口到操場。選做：左上找 KAI、左側看布告欄後找右側 MIO、右上陪 RIN。':'右上找 RIN。選做：左上協助 KAI、左側讀布告欄後找右側 MIO。';
    if(c.stage==='walk'){this.trackArt.prepare();this.finishArt.prepare()}else this.networkArt.prepare();
-   if(c.stage==='walk')hall.entities.push({id:'ch4_track',type:'object',position:{x:15,y:19},displayLabel:'操場 ↓',interaction:{kind:'ch4',role:'track',prompt:'按 E 前往運動會操場'}});
+   if(c.stage==='walk')hall.entities.push({id:'ch4_track',type:'object',position:{x:15,y:19},displayLabel:c.simPaused?'SWITCH':'操場 ↓',interaction:{kind:'ch4',role:'track',prompt:c.simPaused?'按 E 取回模擬進度':'按 E 前往運動會操場'}});
    g.mapManager.enter('ch4_school');return
   }
   if(c.stage==='reflect'){g.startReflection('ch4_reflection');return}
   g.root.dataset.gameMode='signal';g.state.set('mode',GAME_MODE.MENU);g.state.set('playerMovementLocked',true);
   const sport=c.stage==='switch'&&c.round===2;
-  const gate=sport?this.trackArt:c.stage==='switch'?this.networkArt:['quiet','complete'].includes(c.stage)?this.finishArt:null;
-  if(sport)this.finishArt.prepare();
+  const gate=sport?this.trackArt:['switch','boss49'].includes(c.stage)?this.networkArt:['quiet','complete'].includes(c.stage)?this.finishArt:null;
+  if(sport||c.stage==='boss49')this.finishArt.prepare();
   if(gate&&!gate.ready){
    this.screen.hidden=false;
    this.screen.dataset.stage='loading';
@@ -81,7 +87,7 @@ export class ChapterFour{
   }
   const same=this.screen.dataset.stage===c.stage;
   const focus=globalThis.document.activeElement?.dataset?.ping;
-  this.screen.dataset.world=c.stage==='switch'?(c.round===2?'sport':'network'):'other';this.screen.dataset.stage=c.stage;this.screen.innerHTML=panel(c);this.screen.hidden=false;
+  this.screen.dataset.world=c.stage==='switch'?(c.round===2?'sport':'network'):c.stage==='boss49'?'network':'other';this.screen.dataset.stage=c.stage;this.screen.innerHTML=panel(c);this.screen.hidden=false;
   if(c.stage==='after'||c.stage==='compose'&&c.notice)this.screen.querySelector('.ping44 footer')?.scrollIntoView?.({block:'nearest'});
   if(c.stage==='switch'&&(!c.team||c.round===2||c.tasks===1))this.armPass(c.runner);
 

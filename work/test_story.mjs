@@ -224,7 +224,7 @@ for(const v of [1,2,0,1]){
  if(four.progress.stage==='walk'){assert.equal(four.progress.round,2);await verifyReload('回校園',copy=>copy.chapterFour.progress.stage==='walk');go('ch4_track')}
  for(const step of ['down','right','right','right','right','up','right','up','right','right',...(v===0?['up']:v===2?['down','down','down']:['down']),'right','pass'])ping(step);
 }
-assert.equal(four.progress.stage,'quiet');ping('reflect');assert.equal(g.reflectionManager.definition.id,'ch4_reflection');
+assert.equal(four.progress.stage,'quiet');ping('final');const beat=()=>ping(['cover','contain','revoke'][four.progress.jam]);beat();await verifyReload('殘影核心',copy=>copy.chapterFour.progress.seals.length===1);beat();beat();assert(four.progress.secured);ping('reflect');assert.equal(g.reflectionManager.definition.id,'ch4_reflection');
 reflect();assert.equal(s.get('chapter'),'CH4_COMPLETE');assert.equal(s.get('reflections').length,4);assert(s.get('flags.ch3Complete'));
 ping('menu');await verifyReload('第四章完成',copy=>copy.chapterFour.progress.stage==='complete');
 ping('replay');assert.equal(four.progress.stage,'invite');assert.equal(s.get('reflections').length,3);
